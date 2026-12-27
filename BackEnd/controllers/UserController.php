@@ -35,13 +35,18 @@ class UserController
         $role = trim($input['role'] ?? 'User');
         $status = trim($input['status'] ?? 'Active');
         $metaData = $input['meta_data'] ?? null;
+        $metaArr = is_array($metaData) ? $metaData : (is_string($metaData) ? (json_decode($metaData, true) ?: []) : []);
+
+        // Extract and normalize NIC from top-level payload or meta_data
+        $rawNic = $input['nic'] ?? $input['nic_passport'] ?? $metaArr['nic'] ?? $metaArr['nic_passport'] ?? '';
+        $nic = User::normalizeNic($rawNic);
 
         // Validation (Password is defaulted to 1234uniguard if not provided)
-        if (empty($fname) || empty($email)) {
+        if (empty($fname) || empty($email) || empty($nic)) {
             http_response_code(400);
             echo json_encode([
                 'status' => 'error',
-                'message' => 'First Name and Email are required.'
+                'message' => 'First Name, Email, and NIC Number are required for all new user accounts.'
             ]);
             return;
         }
@@ -55,6 +60,15 @@ class UserController
             return;
         }
 
+        if (!User::isValidNic($nic)) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Invalid NIC format. Enter 9 digits followed by V/X (e.g., 991234567V) or 12 digits (e.g., 200012345678).'
+            ]);
+            return;
+        }
+
         if ($this->userModel->emailExists($email)) {
             http_response_code(409);
             echo json_encode([
@@ -63,6 +77,27 @@ class UserController
             ]);
             return;
         }
+
+        if ($existingNic = $this->userModel->nicExists($nic)) {
+            $ownerName = trim(($existingNic['fname'] ?? '') . ' ' . ($existingNic['lname'] ?? ''));
+            $ownerRole = $existingNic['role'] ?? 'user';
+            http_response_code(409);
+            echo json_encode([
+                'status' => 'error',
+                'message' => "Duplicate NIC: NIC '{$nic}' is already registered to an existing {$ownerRole} account ({$ownerName})."
+            ]);
+            return;
+        }
+
+        // Ensure NIC (and any top-level extra fields like phone/badge/sector) are persisted
+        $metaArr['nic'] = $nic;
+        $metaArr['nic_passport'] = $nic;
+        foreach (['phone', 'contact_phone', 'badge_id', 'assigned_sector', 'department', 'index_number', 'employee_id'] as $optKey) {
+            if (!empty($input[$optKey]) && empty($metaArr[$optKey])) {
+                $metaArr[$optKey] = trim((string)$input[$optKey]);
+            }
+        }
+        $metaData = $metaArr;
 
         // Hash password securely
         $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
@@ -137,6 +172,7 @@ class UserController
         $status = trim($input['status'] ?? 'Active');
         $password = trim($input['password'] ?? '');
         $metaData = $input['meta_data'] ?? null;
+        $metaArr = is_array($metaData) ? $metaData : (is_string($metaData) ? (json_decode($metaData, true) ?: []) : []);
 
         if (!$id || empty($fname) || empty($email)) {
             http_response_code(400);
@@ -155,6 +191,40 @@ class UserController
             ]);
             return;
         }
+
+        // Handle NIC on update: validate if supplied/changed, prevent duplicates, and preserve existing NIC on role change
+        $existingUser = $this->userModel->findById($id, !empty($originalRole) ? $originalRole : null);
+        $existingNicVal = User::normalizeNic($existingUser['nic'] ?? $existingUser['nic_passport'] ?? '');
+        $nicProvided = array_key_exists('nic', $input) || array_key_exists('nic_passport', $input) || array_key_exists('nic', $metaArr);
+        $rawNic = $input['nic'] ?? $input['nic_passport'] ?? $metaArr['nic'] ?? '';
+        $nic = User::normalizeNic($rawNic);
+
+        if ($nicProvided && $nic !== '') {
+            if ($nic !== $existingNicVal && !User::isValidNic($nic)) {
+                http_response_code(400);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Invalid NIC format. Enter 9 digits followed by V/X (e.g., 991234567V) or 12 digits (e.g., 200012345678).'
+                ]);
+                return;
+            }
+            if ($dupNic = $this->userModel->nicExists($nic, $id, $originalRole)) {
+                $ownerName = trim(($dupNic['fname'] ?? '') . ' ' . ($dupNic['lname'] ?? ''));
+                $ownerRole = $dupNic['role'] ?? 'user';
+                http_response_code(409);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => "Duplicate NIC: NIC '{$nic}' is already registered to another {$ownerRole} account ({$ownerName})."
+                ]);
+                return;
+            }
+            $metaArr['nic'] = $nic;
+            $metaArr['nic_passport'] = $nic;
+        } elseif ($existingNicVal !== '') {
+            $metaArr['nic'] = $existingNicVal;
+            $metaArr['nic_passport'] = $existingNicVal;
+        }
+        $metaData = !empty($metaArr) ? $metaArr : null;
 
         // Check if role changed
         if (!empty($originalRole) && strtolower(trim($originalRole)) !== strtolower(trim($role))) {

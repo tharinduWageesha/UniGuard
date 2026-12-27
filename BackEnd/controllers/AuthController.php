@@ -124,15 +124,25 @@ class AuthController
         $fname = trim($input['fname'] ?? $input['firstName'] ?? $input['first_name'] ?? '');
         $lname = trim($input['lname'] ?? $input['lastName'] ?? $input['last_name'] ?? '');
         $email = strtolower(trim($input['email'] ?? ''));
+        $nic = User::normalizeNic($input['nic'] ?? $input['nic_passport'] ?? '');
         $password = trim($input['password'] ?? '');
         $confirmPassword = trim($input['confirm_password'] ?? $input['confirmPassword'] ?? '');
 
         // Validation
-        if (empty($fname) || empty($email) || empty($password)) {
+        if (empty($fname) || empty($email) || empty($nic) || empty($password)) {
             http_response_code(400);
             echo json_encode([
                 'status' => 'error',
-                'message' => 'First name, email address, and password are required.'
+                'message' => 'First name, NIC number, email address, and password are required.'
+            ]);
+            return;
+        }
+
+        if (!User::isValidNic($nic)) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Invalid NIC format. Enter 9 digits followed by V/X (e.g., 991234567V) or 12 digits (e.g., 200012345678).'
             ]);
             return;
         }
@@ -174,11 +184,23 @@ class AuthController
             return;
         }
 
+        // Check if NIC already registered across any portal account
+        if ($this->userModel->nicExists($nic)) {
+            http_response_code(409);
+            echo json_encode([
+                'status' => 'error',
+                'message' => "An account with NIC '{$nic}' is already registered in the system."
+            ]);
+            return;
+        }
+
         // Hash password securely
         $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
         $username = $email;
 
         $extraData = [
+            'nic' => $nic,
+            'nic_passport' => $nic,
             'status' => 'Active'
         ];
 

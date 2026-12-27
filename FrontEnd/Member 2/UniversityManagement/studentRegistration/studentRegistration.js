@@ -176,6 +176,13 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         }
 
+        if (isValid && field.id === "nic" && value !== "") {
+            const cleanNic = value.replace(/[\s-]+/g, "").toUpperCase();
+            if (!/^(?:\d{9}[VX]|\d{12})$/.test(cleanNic)) {
+                isValid = false;
+            }
+        }
+
         if (isValid && field.type === "tel" && value !== "") {
             const phone = value.replace(/[\s-]/g, "");
             const phonePattern = /^(?:\+94|94|0)?7[0-9]{8}$/;
@@ -464,13 +471,14 @@ document.addEventListener("DOMContentLoaded", function () {
             return headerMap[clean] || h;
         });
 
-        // Check required fields: studentId, firstName, email
+        // Check required fields: studentId, firstName, email, nic
         const hasStudentId = normalizedHeaders.includes("studentId");
         const hasFirstName = normalizedHeaders.includes("firstName");
         const hasEmail = normalizedHeaders.includes("email");
+        const hasNic = normalizedHeaders.includes("nic");
 
-        if (!hasStudentId || !hasFirstName || !hasEmail) {
-            alert("Invalid CSV format.\nThe CSV must contain headers for Student ID (or index_number), First Name, and Email.");
+        if (!hasStudentId || !hasFirstName || !hasEmail || !hasNic) {
+            alert("Invalid CSV format.\nThe CSV must contain headers for Student ID (or index_number), First Name, NIC, and Email.");
             return;
         }
 

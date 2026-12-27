@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../models/User.php';
+
 class StaffController
 {
     private $db;
@@ -130,7 +132,7 @@ class StaffController
             $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
 
             $staffId = trim($input['staffId'] ?? $input['staff_id'] ?? $input['employee_id'] ?? '');
-            $nic = strtoupper(trim($input['nic'] ?? ''));
+            $nic = User::normalizeNic($input['nic'] ?? '');
             $fname = trim($input['firstName'] ?? $input['fname'] ?? '');
             $lname = trim($input['lastName'] ?? $input['lname'] ?? '');
             $email = strtolower(trim($input['email'] ?? ''));
@@ -151,10 +153,16 @@ class StaffController
             $emergencyPhone = trim($input['emergencyPhone'] ?? $input['emergency_phone'] ?? '');
             $password = trim($input['password'] ?? '1234uniguard');
 
-            // Validation
-            if (empty($fname) || empty($email) || empty($staffId)) {
+            // Validation (NIC is mandatory for every user record)
+            if (empty($fname) || empty($email) || empty($staffId) || empty($nic)) {
                 http_response_code(400);
-                echo json_encode(['status' => 'error', 'message' => 'First Name, Staff ID, and Email are required.']);
+                echo json_encode(['status' => 'error', 'message' => 'First Name, Staff ID, NIC Number, and Email are required.']);
+                return;
+            }
+
+            if (!User::isValidNic($nic)) {
+                http_response_code(400);
+                echo json_encode(['status' => 'error', 'message' => 'Invalid NIC format. Enter 9 digits followed by V/X (e.g., 991234567V) or 12 digits (e.g., 200012345678).']);
                 return;
             }
 
@@ -164,12 +172,11 @@ class StaffController
                 return;
             }
 
-            // Duplicate checks
-            $checkEmail = $this->db->prepare("SELECT id FROM staff WHERE LOWER(TRIM(email)) = :em LIMIT 1");
-            $checkEmail->execute([':em' => $email]);
-            if ($checkEmail->fetch()) {
+            // Duplicate checks (across all user accounts)
+            $userModel = new User($this->db);
+            if ($userModel->emailExists($email)) {
                 http_response_code(409);
-                echo json_encode(['status' => 'error', 'message' => "Duplicate Email: A staff member with email '{$email}' is already registered."]);
+                echo json_encode(['status' => 'error', 'message' => "Duplicate Email: An account with email '{$email}' is already registered."]);
                 return;
             }
 
@@ -186,48 +193,13 @@ class StaffController
                 }
             }
 
-            // 3. Duplicate check: NIC (cannot be duplicate across staff, students, or any university account)
-            if (!empty($nic)) {
-                $cleanNic = strtolower(str_replace([' ', '-'], '', $nic));
-
-                // Check staff
-                $checkNic1 = $this->db->prepare("SELECT id, fname, lname, employee_id FROM staff WHERE LOWER(REPLACE(REPLACE(nic, ' ', ''), '-', '')) = :nic LIMIT 1");
-                $checkNic1->execute([':nic' => $cleanNic]);
-                if ($ex1 = $checkNic1->fetch(PDO::FETCH_ASSOC)) {
-                    http_response_code(409);
-                    echo json_encode(['status' => 'error', 'message' => "Duplicate NIC: NIC '{$nic}' is already registered to staff member {$ex1['fname']} {$ex1['lname']} (Staff ID: {$ex1['employee_id']})."]);
-                    return;
-                }
-
-                // Check students
-                $checkNic2 = $this->db->prepare("SELECT id, fname, lname, index_number FROM students WHERE LOWER(REPLACE(REPLACE(nic, ' ', ''), '-', '')) = :nic LIMIT 1");
-                $checkNic2->execute([':nic' => $cleanNic]);
-                if ($ex2 = $checkNic2->fetch(PDO::FETCH_ASSOC)) {
-                    http_response_code(409);
-                    echo json_encode(['status' => 'error', 'message' => "Duplicate NIC: NIC '{$nic}' is already registered to student {$ex2['fname']} {$ex2['lname']} (Student ID: {$ex2['index_number']})."]);
-                    return;
-                }
-
-                // Check other user roles (OIC, CSO, JSO, Admin, UM, Visitors)
-                $otherTables = [
-                    'university_management' => 'University Management',
-                    'admins' => 'Admin',
-                    'oics' => 'OIC',
-                    'csos' => 'CSO',
-                    'jsos' => 'JSO',
-                    'visitors' => 'Visitor'
-                ];
-                foreach ($otherTables as $tbl => $roleTitle) {
-                    try {
-                        $checkOther = $this->db->prepare("SELECT id, fname, lname FROM `{$tbl}` WHERE LOWER(REPLACE(REPLACE(nic, ' ', ''), '-', '')) = :nic LIMIT 1");
-                        $checkOther->execute([':nic' => $cleanNic]);
-                        if ($exOth = $checkOther->fetch(PDO::FETCH_ASSOC)) {
-                            http_response_code(409);
-                            echo json_encode(['status' => 'error', 'message' => "Duplicate NIC: NIC '{$nic}' is already registered to an existing {$roleTitle} account ({$exOth['fname']} {$exOth['lname']})."]);
-                            return;
-                        }
-                    } catch (Exception $e) {}
-                }
+            // 3. Duplicate check: NIC across ALL 9 user tables
+            if ($existingNic = $userModel->nicExists($nic)) {
+                $ownerName = trim(($existingNic['fname'] ?? '') . ' ' . ($existingNic['lname'] ?? ''));
+                $ownerRole = $existingNic['role'] ?? 'user';
+                http_response_code(409);
+                echo json_encode(['status' => 'error', 'message' => "Duplicate NIC: NIC '{$nic}' is already registered to an existing {$ownerRole} account ({$ownerName})."]);
+                return;
             }
 
             $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
@@ -318,12 +290,22 @@ class StaffController
                 if (!empty($r['nc'])) $existingNics[$r['nc']] = true;
             }
 
-            // Also load NICs from students and other account tables to prevent system-wide NIC duplicates
-            foreach (['students', 'university_management', 'admins', 'oics', 'csos', 'jsos', 'visitors'] as $tbl) {
+            // Also load NICs and emails from students and all other account tables to prevent system-wide duplicates
+            foreach (['students', 'university_management', 'admins', 'oics', 'csos', 'jsos', 'visitors', 'support_agent'] as $tbl) {
                 try {
                     $otherNics = $this->db->query("SELECT LOWER(REPLACE(REPLACE(nic, ' ', ''), '-', '')) as nc FROM `{$tbl}` WHERE nic IS NOT NULL AND nic != ''")->fetchAll(PDO::FETCH_COLUMN);
                     foreach ($otherNics as $onc) {
                         if (!empty($onc)) $existingNics[$onc] = true;
+                    }
+                    if ($tbl === 'visitors') {
+                        $visPass = $this->db->query("SELECT LOWER(REPLACE(REPLACE(nic_passport, ' ', ''), '-', '')) as nc FROM `visitors` WHERE nic_passport IS NOT NULL AND nic_passport != ''")->fetchAll(PDO::FETCH_COLUMN);
+                        foreach ($visPass as $vp) {
+                            if (!empty($vp)) $existingNics[$vp] = true;
+                        }
+                    }
+                    $otherEmails = $this->db->query("SELECT LOWER(TRIM(email)) as em FROM `{$tbl}` WHERE email IS NOT NULL AND email != ''")->fetchAll(PDO::FETCH_COLUMN);
+                    foreach ($otherEmails as $oe) {
+                        if (!empty($oe)) $existingEmails[$oe] = true;
                     }
                 } catch (Exception $e) {}
             }
@@ -347,7 +329,7 @@ class StaffController
                 $rowNum = $index + 2; // Accounting for 1-based index and header row
 
                 $staffId = trim($s['staffId'] ?? $s['staff_id'] ?? $s['employee_id'] ?? '');
-                $nic = strtoupper(trim($s['nic'] ?? ''));
+                $nic = User::normalizeNic($s['nic'] ?? '');
                 $fname = trim($s['firstName'] ?? $s['fname'] ?? '');
                 $lname = trim($s['lastName'] ?? $s['lname'] ?? '');
                 $email = strtolower(trim($s['email'] ?? ''));
@@ -367,10 +349,16 @@ class StaffController
                 $relationship = trim($s['relationship'] ?? $s['emergency_relation'] ?? '');
                 $emergencyPhone = trim($s['emergencyPhone'] ?? $s['emergency_phone'] ?? '');
 
-                // Validation
-                if (empty($fname) || empty($email) || empty($staffId) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                // Validation (NIC is mandatory for every user record)
+                if (empty($fname) || empty($email) || empty($staffId) || empty($nic) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                     $invalidCount++;
-                    $invalidRows[] = "Row {$rowNum} ({$staffId}): Missing required fields or invalid email";
+                    $invalidRows[] = "Row {$rowNum} ({$staffId}): Missing required fields (First Name, Staff ID, NIC, Email) or invalid email";
+                    continue;
+                }
+
+                if (!User::isValidNic($nic)) {
+                    $invalidCount++;
+                    $invalidRows[] = "Row {$rowNum} ({$staffId}): Invalid NIC format ({$nic})";
                     continue;
                 }
 

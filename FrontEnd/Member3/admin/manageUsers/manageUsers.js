@@ -68,6 +68,7 @@ async function loadUsersFromDB() {
           lname: u.lname || '',
           email: u.email || u.username,
           username: u.username,
+          nic: (u.nic || u.nic_passport || (u.meta_data ? u.meta_data.nic : '') || "").trim(),
           phone: u.phone || u.contact_phone || (u.meta_data ? u.meta_data.phone : '') || "--",
           idNumber: u.index_number || u.employee_id || u.badge_id || u.nic || u.username,
           role: normRole,
@@ -123,12 +124,13 @@ function filterByUsername() {
       subtitleElem.textContent = `Showing recent ${currentFilteredData.length} accounts. Use search to find any user across the system.`;
     }
   } else {
-    // Search across ALL registered accounts in system by username, email, or name
+    // Search across ALL registered accounts in system by username, email, name, or NIC
     currentFilteredData = userData.filter(user => {
       const uName = (user.username || "").toLowerCase();
       const uEmail = (user.email || "").toLowerCase();
       const fullName = (user.name || "").toLowerCase();
-      return uName.includes(query) || uEmail.includes(query) || fullName.includes(query);
+      const uNic = (user.nic || "").toLowerCase();
+      return uName.includes(query) || uEmail.includes(query) || fullName.includes(query) || uNic.includes(query);
     });
     if (subtitleElem) {
       subtitleElem.textContent = `Search results for "${query}" (${currentFilteredData.length} matching account${currentFilteredData.length === 1 ? '' : 's'}).`;
@@ -168,7 +170,7 @@ function renderUserTable(dataToRender = currentFilteredData) {
       tr.innerHTML = `
         <td>
           <div class="officer-name">${user.name}</div>
-          <div class="officer-badge"><i class="fa-solid fa-phone"></i> ${user.phone} ${user.idNumber ? `| ${user.idNumber}` : ''}</div>
+          <div class="officer-badge"><i class="fa-solid fa-id-card"></i> ${user.nic ? `NIC: ${user.nic}` : 'NIC: —'} ${user.phone && user.phone !== '--' ? `| <i class="fa-solid fa-phone"></i> ${user.phone}` : ''}</div>
         </td>
         <td>${user.email}</td>
         <td><span class="status-badge active" style="background:#eaf4ff;color:#0088ff;">${user.role}</span></td>
@@ -220,12 +222,25 @@ function closeModal(modalId) {
   document.getElementById(modalId).classList.remove("active");
 }
 
+function normalizeNic(val) {
+  return String(val || "").trim().replace(/[\s-]+/g, "").toUpperCase();
+}
+
+function isValidNic(val) {
+  return /^(?:\d{9}[VX]|\d{12})$/.test(normalizeNic(val));
+}
+
 function openAddModal() {
   document.getElementById("modalTitle").textContent = "Add New User";
   document.getElementById("userForm").reset();
   document.getElementById("user-id").value = "";
   document.getElementById("user-uid").value = "";
   document.getElementById("user-original-role").value = "";
+  const nicInput = document.getElementById("user-nic");
+  if (nicInput) {
+    nicInput.value = "";
+    nicInput.setAttribute("required", "required");
+  }
 
   const passwordGroup = document.getElementById("user-password-group");
   if (passwordGroup) passwordGroup.style.display = "none";
@@ -255,6 +270,11 @@ function openEditModal(uid) {
   document.getElementById("user-original-role").value = user.original_role || user.role || '';
   document.getElementById("user-name").value = user.name || `${user.fname || ''} ${user.lname || ''}`.trim();
   document.getElementById("user-email").value = user.email || '';
+  const nicInput = document.getElementById("user-nic");
+  if (nicInput) {
+    nicInput.value = user.nic || '';
+    nicInput.setAttribute("required", "required");
+  }
 
   const passwordGroup = document.getElementById("user-password-group");
   if (passwordGroup) passwordGroup.style.display = "block";
@@ -283,11 +303,27 @@ async function handleFormSubmit(event) {
   const id = document.getElementById("user-id").value;
   const originalRole = document.getElementById("user-original-role").value;
   const fullName = document.getElementById("user-name").value.trim();
+  const nicInput = document.getElementById("user-nic");
+  const nic = normalizeNic(nicInput ? nicInput.value : "");
   const email = document.getElementById("user-email").value.trim();
   const passwordInput = document.getElementById("user-password");
   const password = passwordInput ? passwordInput.value.trim() : "";
   const role = document.getElementById("user-role").value;
   const status = document.getElementById("user-status").value;
+
+  if (!nic) {
+    alert("NIC Number is required for every user account.");
+    if (nicInput) nicInput.focus();
+    return;
+  }
+
+  const editingUser = id ? userData.find(item => String(item.id) === String(id) && (item.original_role || item.role) === originalRole) : null;
+  const unchangedExistingNic = editingUser && normalizeNic(editingUser.nic) === nic;
+  if (!unchangedExistingNic && !isValidNic(nic)) {
+    alert("Invalid NIC format. Enter 9 digits followed by V/X (e.g., 991234567V) or 12 digits (e.g., 200012345678).");
+    if (nicInput) nicInput.focus();
+    return;
+  }
 
   const nameParts = fullName.split(" ");
   const fname = nameParts[0] || fullName;
@@ -308,11 +344,13 @@ async function handleFormSubmit(event) {
           id: parseInt(id),
           fname,
           lname,
+          nic,
           email,
           username,
           role,
           original_role: originalRole || role,
-          status
+          status,
+          meta_data: { nic }
         };
         if (password) {
           payload.password = password;
@@ -330,11 +368,13 @@ async function handleFormSubmit(event) {
         const result = await Auth.addUser({
           fname,
           lname,
+          nic,
           email,
           username,
           password: "1234uniguard",
           role,
-          status
+          status,
+          meta_data: { nic }
         });
         if (result.success) {
           alert("New user account created successfully with default password: 1234uniguard");
@@ -446,10 +486,10 @@ function openBulkImportModal() {
 }
 
 function downloadBulkImportSample() {
-  const sampleContent = "name,email,phone,idNumber,role,status\n" +
-                        "Anura Kumara,anura@stu.cmb.ac.lk,+94 77 123 4567,2021/CS/088,Student,Active\n" +
-                        "Nimal Perera,nimal.staff@cmb.ac.lk,+94 71 987 6543,STF-302,Staff,Active\n" +
-                        "Kamal Gunaratne,kamal@uniguard.lk,+94 76 555 4433,SEC-042,Security Officer,Active\n";
+  const sampleContent = "name,email,nic,phone,idNumber,role,status\n" +
+                        "Anura Kumara,anura@stu.cmb.ac.lk,200112345678,+94 77 123 4567,2021/CS/088,Student,Active\n" +
+                        "Nimal Perera,nimal.staff@cmb.ac.lk,198856789012,+94 71 987 6543,STF-302,Staff,Active\n" +
+                        "Kamal Gunaratne,kamal@uniguard.lk,921234567V,+94 76 555 4433,SEC-042,Security Officer,Active\n";
   const blob = new Blob([sampleContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -552,18 +592,20 @@ function previewBulkImport() {
     const header = rows[0].map(h => String(h).toLowerCase().trim());
     const nameIdx = header.indexOf("name");
     const emailIdx = header.indexOf("email");
+    const nicIdx = header.findIndex(h => h === "nic" || h === "nicnumber" || h === "nic_number" || h === "nic number");
     const phoneIdx = header.indexOf("phone");
     const idIdx = header.indexOf("idnumber");
     const roleIdx = header.indexOf("role");
     const statusIdx = header.indexOf("status");
 
-    if (nameIdx === -1 || emailIdx === -1) {
-      errorBox.textContent = 'The header row must at least include "name" and "email" columns.';
+    if (nameIdx === -1 || emailIdx === -1 || nicIdx === -1) {
+      errorBox.textContent = 'The header row must include "name", "email", and "nic" columns.';
       errorBox.style.display = "block";
       return;
     }
 
     const existingEmails = new Set(userData.map(u => (u.email || "").toLowerCase()));
+    const existingNics = new Set(userData.map(u => normalizeNic(u.nic)).filter(Boolean));
     const validRolesLower = VALID_ROLES.map(r => r.toLowerCase());
     bulkImportRows = [];
 
@@ -571,6 +613,7 @@ function previewBulkImport() {
       const cols = rows[i];
       const name = (cols[nameIdx] || "").trim();
       const email = (cols[emailIdx] || "").trim();
+      const nic = normalizeNic(cols[nicIdx] || "");
       const phone = phoneIdx !== -1 ? (cols[phoneIdx] || "").trim() : "";
       const idNumber = idIdx !== -1 ? (cols[idIdx] || "").trim() : "";
       let role = roleIdx !== -1 ? (cols[roleIdx] || "").trim() : "Student";
@@ -582,12 +625,18 @@ function previewBulkImport() {
       if (!name) error = "Missing name";
       else if (!email || !email.includes("@")) error = "Invalid email";
       else if (existingEmails.has(email.toLowerCase())) error = "Email already registered";
+      else if (!nic) error = "Missing NIC";
+      else if (!isValidNic(nic)) error = "Invalid NIC format";
+      else if (existingNics.has(nic)) error = "NIC already registered";
       else if (!validRolesLower.includes(role.toLowerCase())) error = "Invalid role";
       else if (status.toLowerCase() !== "active" && status.toLowerCase() !== "deactivated") error = "Invalid status";
 
-      if (!error) existingEmails.add(email.toLowerCase());
+      if (!error) {
+        existingEmails.add(email.toLowerCase());
+        existingNics.add(nic);
+      }
 
-      bulkImportRows.push({ name, email, phone, idNumber, role, status, error, valid: !error });
+      bulkImportRows.push({ name, email, nic, phone, idNumber, role, status, error, valid: !error });
     }
 
     renderBulkImportPreview();
@@ -616,6 +665,7 @@ function renderBulkImportPreview() {
     tr.innerHTML = `
       <td>${row.name || "—"}</td>
       <td>${row.email || "—"}</td>
+      <td>${row.nic || "—"}</td>
       <td>${row.idNumber || "—"}</td>
       <td>${row.role || "—"}</td>
       <td>${row.status || "—"}</td>
@@ -662,14 +712,24 @@ async function confirmBulkImport() {
 
     try {
       if (typeof Auth !== 'undefined') {
+        const meta = { nic: row.nic };
+        if (row.phone) meta.phone = row.phone;
+        if (row.idNumber) {
+          const rLow = (row.role || "").toLowerCase();
+          if (rLow === "student") meta.index_number = row.idNumber;
+          else if (rLow === "staff") meta.employee_id = row.idNumber;
+          else meta.badge_id = row.idNumber;
+        }
         const result = await Auth.addUser({
           fname,
           lname,
+          nic: row.nic,
           email: row.email,
           username,
           password,
           role: row.role,
-          status: row.status || 'Active'
+          status: row.status || 'Active',
+          meta_data: meta
         });
         if (result && result.success) {
           importedCount++;

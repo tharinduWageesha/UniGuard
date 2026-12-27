@@ -316,9 +316,15 @@
         <input type="hidden" id="user-uid">
         <input type="hidden" id="user-original-role">
 
-        <div class="form-group">
-          <label>Full Name</label>
-          <input type="text" id="user-name" placeholder="e.g., Amasha Weerasooriya" required>
+        <div class="form-row">
+          <div class="form-group" style="flex: 1;">
+            <label>Full Name</label>
+            <input type="text" id="user-name" placeholder="e.g., Amasha Weerasooriya" required>
+          </div>
+          <div class="form-group" style="flex: 1;">
+            <label>NIC Number</label>
+            <input type="text" id="user-nic" placeholder="e.g., 200012345678 or 991234567V" required>
+          </div>
         </div>
 
         <div class="form-row">
@@ -383,13 +389,14 @@
           Upload a CSV or Excel (.xlsx / .xls) file exported from the University Admin system to add many accounts at once.
           The file must have a header row with these columns:
         </p>
-        <div class="csv-format-box">name, email, phone, idNumber, role, status</div>
+        <div class="csv-format-box">name, email, nic, phone, idNumber, role, status</div>
         <div style="margin-bottom: 0.75rem;">
           <button type="button" class="btn-secondary" style="font-size: 0.8rem; padding: 0.4rem 0.75rem; cursor: pointer;" onclick="downloadBulkImportSample()">
             <i class="fa-solid fa-file-csv"></i> Download Sample CSV Template
           </button>
         </div>
         <p class="import-help-text">
+          <strong>nic</strong> (Required) = Sri Lankan NIC (12 digits e.g. 200012345678, or 9 digits + V/X e.g. 991234567V).<br>
           <strong>idNumber</strong> = Student ID or Staff ID (e.g., 2021/CS/045 or STF-2044).<br>
           Accepted <strong>role</strong> values: Student, Staff, Security Officer, Chief Security Officer, CSO, JSO, OIC, University Management, Visitor, Admin.<br>
           Accepted <strong>status</strong> values: Active, Deactivated (defaults to Active if left blank).
@@ -422,6 +429,7 @@
               <tr>
                 <th>Name</th>
                 <th>Email</th>
+                <th>NIC</th>
                 <th>ID Number</th>
                 <th>Role</th>
                 <th>Status</th>

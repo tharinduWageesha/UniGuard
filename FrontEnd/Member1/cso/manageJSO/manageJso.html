@@ -286,9 +286,15 @@
       <form id="jsoForm" onsubmit="handleFormSubmit(event)">
         <input type="hidden" id="jso-id">
 
-        <div class="form-group">
-          <label>Full Name</label>
-          <input type="text" id="jso-name" placeholder="e.g., K.A. Sunimal" required>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Full Name</label>
+            <input type="text" id="jso-name" placeholder="e.g., K.A. Sunimal" required>
+          </div>
+          <div class="form-group">
+            <label>NIC Number</label>
+            <input type="text" id="jso-nic" placeholder="e.g., 199512345678 or 951234567V" required>
+          </div>
         </div>
 
         <div class="form-group">
@@ -342,7 +348,7 @@
 
 
 
-  <script src="manageJso.js?v=1.0.4"></script>
+  <script src="manageJso.js?v=1.0.5"></script>
 
   <script src="../cso-notifications.js"></script>
   <script src="../csoHeader.js?v=1.0.6"></script>

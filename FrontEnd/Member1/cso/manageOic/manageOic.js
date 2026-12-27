@@ -40,6 +40,7 @@ async function fetchOicUsers() {
             fname: u.fname || '',
             lname: u.lname || '',
             name: `${u.fname || ''} ${u.lname || ''}`.trim() || u.username,
+            nic: (u.nic || meta.nic || '').trim(),
             badge: meta.badge_id || meta.badge || u.badge_id || (`OIC-${u.id}`),
             email: u.email || '',
             username: u.username || u.email,
@@ -86,8 +87,9 @@ function renderOicTable(dataToRender = oicData) {
     tr.innerHTML = `
       <td>
         <div style="font-weight: 700; color: #0f172a;">${oic.name}</div>
-        <div style="display: flex; gap: 6px; align-items: center; margin-top: 4px;">
+        <div style="display: flex; gap: 6px; align-items: center; margin-top: 4px; flex-wrap: wrap;">
           <span class="badge-chip"><i class="fa-solid fa-id-badge"></i> ${oic.badge}</span>
+          ${oic.nic ? `<span class="badge-chip" style="background:#f1f5f9;color:#334155;"><i class="fa-solid fa-id-card"></i> ${oic.nic}</span>` : ''}
           <span class="status-pill ${statusClass}">${oic.status}</span>
         </div>
       </td>
@@ -153,6 +155,7 @@ function filterOicTable() {
   const filtered = oicData.filter(oic => 
     oic.name.toLowerCase().includes(query) ||
     oic.badge.toLowerCase().includes(query) ||
+    (oic.nic || '').toLowerCase().includes(query) ||
     oic.email.toLowerCase().includes(query) ||
     oic.phone.toLowerCase().includes(query) ||
     oic.department.toLowerCase().includes(query)
@@ -174,11 +177,21 @@ function closeModal(modalId) {
   if (modal) modal.classList.remove('active');
 }
 
+function normalizeNic(val) {
+  return String(val || '').trim().replace(/[\s-]+/g, '').toUpperCase();
+}
+
+function isValidNic(val) {
+  return /^(?:\d{9}[VX]|\d{12})$/.test(normalizeNic(val));
+}
+
 function openAddModal() {
   const form = document.getElementById('oicForm');
   if (form) form.reset();
 
   document.getElementById('oic-id').value = '';
+  const nicInput = document.getElementById('oic-nic');
+  if (nicInput) nicInput.value = '';
   document.getElementById('modalTitle').textContent = 'Add New OIC Account';
   openModal('oicModal');
 }
@@ -195,6 +208,8 @@ function openEditModal(id) {
 
   document.getElementById('oic-id').value = oic.id;
   document.getElementById('oic-name').value = oic.name;
+  const nicInput = document.getElementById('oic-nic');
+  if (nicInput) nicInput.value = oic.nic || '';
   document.getElementById('oic-badge').value = oic.badge;
   document.getElementById('oic-phone').value = cleanPhone.slice(0, 10);
   document.getElementById('oic-email').value = oic.email;
@@ -209,11 +224,27 @@ async function handleFormSubmit(event) {
   event.preventDefault();
   const id = document.getElementById('oic-id').value;
   const fullName = document.getElementById('oic-name').value.trim();
+  const nicInput = document.getElementById('oic-nic');
+  const nic = normalizeNic(nicInput ? nicInput.value : '');
   const badge = document.getElementById('oic-badge').value.trim();
   const phone = document.getElementById('oic-phone').value.trim();
   const email = document.getElementById('oic-email').value.trim();
   const dept = document.getElementById('oic-dept').value;
   const status = document.getElementById('oic-status').value;
+
+  if (!nic) {
+    alert("NIC Number is required for every OIC account.");
+    if (nicInput) nicInput.focus();
+    return;
+  }
+
+  const editingOic = id ? oicData.find(u => String(u.id) === String(id)) : null;
+  const unchangedNic = editingOic && normalizeNic(editingOic.nic) === nic;
+  if (!unchangedNic && !isValidNic(nic)) {
+    alert("Invalid NIC format. Enter 9 digits followed by V/X (e.g., 891234567V) or 12 digits (e.g., 198912345678).");
+    if (nicInput) nicInput.focus();
+    return;
+  }
 
   if (!/^\d{10}$/.test(phone)) {
     alert("Phone number must contain exactly 10 digits (digits only, e.g., 0771234567).");
@@ -228,11 +259,13 @@ async function handleFormSubmit(event) {
   const payload = {
     fname: fname,
     lname: lname,
+    nic: nic,
     email: email,
     username: email,
     role: 'OIC',
     status: status,
     meta_data: {
+      nic: nic,
       badge_id: badge,
       phone: phone,
       assigned_sector: dept
@@ -312,9 +345,9 @@ window.deleteOic = toggleOicStatus;
 function downloadOicCsvTemplate(event) {
   if (event) event.preventDefault();
   const csvRows = [
-    "Full Name,Official Email,Service Badge ID,Phone Number,Assigned Sector",
-    "K.L. Ranasinghe,ranasinghe@uniguard.lk,OIC-1025,0771234567,Main Gate Complex",
-    "S.M. Fernando,fernando@uniguard.lk,OIC-1026,0712345678,Science Block & Laboratories"
+    "Full Name,Official Email,NIC Number,Service Badge ID,Phone Number,Assigned Sector",
+    "K.L. Ranasinghe,ranasinghe@uniguard.lk,198912345678,OIC-1025,0771234567,Main Gate Complex",
+    "S.M. Fernando,fernando@uniguard.lk,199056789012,OIC-1026,0712345678,Science Block & Laboratories"
   ];
   const blob = new Blob(["\uFEFF" + csvRows.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -366,48 +399,87 @@ async function handleBulkUploadSubmit(event) {
 
   reader.onload = async function (e) {
     const text = e.target.result;
-    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-    
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+    if (lines.length === 0) {
+      alert("CSV file is empty.");
+      return;
+    }
+
+    const headerCols = lines[0].split(',').map(c => c.trim().replace(/^["']|["']$/g, '').toLowerCase());
+    const hasHeader = headerCols.some(h => h.includes('name') || h.includes('email') || h.includes('nic'));
+    const startIdx = hasHeader ? 1 : 0;
+
+    const findCol = (preds, fallback) => {
+      if (!hasHeader) return fallback;
+      const idx = headerCols.findIndex(h => preds.some(p => h.includes(p)));
+      return idx !== -1 ? idx : fallback;
+    };
+
+    const nameIdx = findCol(['name'], 0);
+    const emailIdx = findCol(['email'], 1);
+    const nicIdx = hasHeader ? headerCols.findIndex(h => h.includes('nic')) : 2;
+    const badgeIdx = findCol(['badge', 'service'], 3);
+    const phoneIdx = findCol(['phone', 'contact'], 4);
+    const deptIdx = findCol(['sector', 'dept', 'department'], 5);
+
+    if (nicIdx === -1) {
+      alert('Invalid CSV format: A "NIC Number" (or "NIC") column is required for every OIC record. Please download the updated CSV template.');
+      return;
+    }
+
     let addedCount = 0;
-    // Skip header line if CSV has headers
-    const startIdx = lines[0].toLowerCase().includes('name') || lines[0].toLowerCase().includes('email') ? 1 : 0;
+    let skippedCount = 0;
 
     for (let i = startIdx; i < lines.length; i++) {
       const cols = lines[i].split(',').map(c => c.trim().replace(/^["']|["']$/g, ''));
-      if (cols.length >= 2) {
-        const fullName = cols[0] || 'OIC Officer';
-        const email = cols[1] || `oic${Date.now()}@uniguard.lk`;
-        const badge = cols[2] || `OIC-${Math.floor(1000 + Math.random() * 9000)}`;
-        const phone = cols[3] || 'N/A';
-        const dept = cols[4] || 'UCSC Sector';
+      if (cols.length >= 3) {
+        const fullName = cols[nameIdx] || '';
+        const email = cols[emailIdx] || '';
+        const nic = normalizeNic(cols[nicIdx] || '');
+        const badge = cols[badgeIdx] || `OIC-${Math.floor(1000 + Math.random() * 9000)}`;
+        const phone = cols[phoneIdx] || 'N/A';
+        const dept = cols[deptIdx] || 'UCSC Sector';
+
+        if (!fullName || !email || !isValidNic(nic)) {
+          skippedCount++;
+          continue;
+        }
 
         const nameParts = fullName.split(' ');
         const fname = nameParts[0] || fullName;
         const lname = nameParts.slice(1).join(' ') || '';
 
         try {
-          await fetch('/Uniguard/BackEnd/index.php?action=add_user', {
+          const res = await fetch('/Uniguard/BackEnd/index.php?action=add_user', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               fname: fname,
               lname: lname,
+              nic: nic,
               email: email,
               username: email,
               password: '1234uniguard',
               role: 'OIC',
               status: 'Active',
-              meta_data: { badge_id: badge, phone: phone, assigned_sector: dept }
+              meta_data: { nic: nic, badge_id: badge, phone: phone, assigned_sector: dept }
             })
           });
-          addedCount++;
-        } catch (err) {}
+          const data = await res.json();
+          if (res.ok && data.status === 'success') {
+            addedCount++;
+          } else {
+            skippedCount++;
+          }
+        } catch (err) {
+          skippedCount++;
+        }
       }
     }
 
     closeModal("bulkUploadModal");
     await fetchOicUsers();
-    alert(`File "${file.name}" processed! Successfully imported ${addedCount} OIC accounts into the database.`);
+    alert(`File "${file.name}" processed!\n• Successfully imported: ${addedCount} OIC account(s)\n• Skipped (missing/invalid/duplicate NIC or email): ${skippedCount}`);
   };
 
   reader.readAsText(file);

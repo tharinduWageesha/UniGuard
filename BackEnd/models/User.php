@@ -51,6 +51,23 @@ class User
     }
 
     /**
+     * Normalize a NIC number (trim, remove spaces/hyphens, uppercase V/X).
+     */
+    public static function normalizeNic($nic)
+    {
+        return strtoupper(preg_replace('/[\s-]+/', '', trim((string)$nic)));
+    }
+
+    /**
+     * Validate Sri Lankan NIC format: 9 digits + V/X (old) OR 12 digits (new).
+     */
+    public static function isValidNic($nic)
+    {
+        $clean = self::normalizeNic($nic);
+        return $clean !== '' && preg_match('/^(?:\d{9}[VX]|\d{12})$/', $clean) === 1;
+    }
+
+    /**
      * Find user by matching NIC and Email Address (Email is Username across the system).
      * Sanitizes inputs (trims, lowercases email, removes hyphens/spaces from NIC).
      */
@@ -156,6 +173,7 @@ class User
                         'assigned_sector' => $user['assigned_sector'] ?? null,
                         'badge_id' => $user['badge_id'] ?? null,
                         'phone' => $user['phone'] ?? $user['contact_phone'] ?? $user['office_phone'] ?? null,
+                        'nic' => $user['nic'] ?? $user['nic_passport'] ?? null,
                         'shift_schedule' => $user['shift_schedule'] ?? null,
                         'reporting_cso' => $user['reporting_cso'] ?? null,
                         'department' => $user['department'] ?? null,
@@ -165,6 +183,9 @@ class User
                         'designation' => $user['designation'] ?? null,
                         'profile_picture' => $user['profile_picture'] ?? null
                     ];
+                    if (empty($user['nic']) && !empty($user['nic_passport'])) {
+                        $user['nic'] = $user['nic_passport'];
+                    }
                     return $user;
                 }
             } catch (Exception $e) {
@@ -261,6 +282,17 @@ class User
 
         $colStmt = $this->conn->query("DESCRIBE `{$table}`");
         $tableCols = $colStmt->fetchAll(PDO::FETCH_COLUMN);
+
+        // Normalize and sync NIC across `nic` and `nic_passport` columns whenever present
+        $resolvedNic = self::normalizeNic($fields['nic'] ?? $fields['nic_passport'] ?? '');
+        if ($resolvedNic !== '') {
+            if (in_array('nic', $tableCols)) {
+                $fields['nic'] = $resolvedNic;
+            }
+            if (in_array('nic_passport', $tableCols)) {
+                $fields['nic_passport'] = $resolvedNic;
+            }
+        }
 
         $insertCols = [];
         $insertVals = [];
@@ -374,6 +406,19 @@ class User
 
         $colStmt = $this->conn->query("DESCRIBE `{$table}`");
         $tableCols = $colStmt->fetchAll(PDO::FETCH_COLUMN);
+
+        // Sync NIC to both `nic` and `nic_passport` columns if provided
+        if (array_key_exists('nic', $fields) || array_key_exists('nic_passport', $fields)) {
+            $resolvedNic = self::normalizeNic($fields['nic'] ?? $fields['nic_passport'] ?? '');
+            if ($resolvedNic !== '') {
+                if (in_array('nic', $tableCols)) {
+                    $fields['nic'] = $resolvedNic;
+                }
+                if (in_array('nic_passport', $tableCols)) {
+                    $fields['nic_passport'] = $resolvedNic;
+                }
+            }
+        }
 
         $sets = [];
         $params = [':id' => $id];
@@ -496,6 +541,63 @@ class User
                 return true;
             }
         }
+        return false;
+    }
+
+    /**
+     * Check if a NIC number already exists across ALL 9 user tables.
+     * Returns matching record details (truthy) if found, or false otherwise.
+     */
+    public function nicExists($nic, $excludeId = null, $role = null)
+    {
+        $cleanNic = strtolower(self::normalizeNic($nic));
+        if ($cleanNic === '') {
+            return false;
+        }
+
+        $excludeTable = $role ? $this->getTableForRole($role) : null;
+        foreach ($this->tableRoleMap as $table => $roleDisplay) {
+            try {
+                $cols = $this->conn->query("DESCRIBE `{$table}`")->fetchAll(PDO::FETCH_COLUMN);
+                $conditions = [];
+                if (in_array('nic', $cols)) {
+                    $conditions[] = "LOWER(REPLACE(REPLACE(IFNULL(nic, ''), ' ', ''), '-', '')) = :nic";
+                }
+                if (in_array('nic_passport', $cols)) {
+                    $conditions[] = "LOWER(REPLACE(REPLACE(IFNULL(nic_passport, ''), ' ', ''), '-', '')) = :nic2";
+                }
+                if (empty($conditions)) {
+                    continue;
+                }
+
+                $query = "SELECT id, fname, lname FROM `{$table}` WHERE (" . implode(' OR ', $conditions) . ")";
+                $shouldExclude = ($excludeId && ($excludeTable ? $table === $excludeTable : true));
+                if ($shouldExclude) {
+                    $query .= " AND id != :excludeId";
+                }
+                $query .= " LIMIT 1";
+
+                $stmt = $this->conn->prepare($query);
+                if (in_array('nic', $cols)) {
+                    $stmt->bindValue(':nic', $cleanNic);
+                }
+                if (in_array('nic_passport', $cols)) {
+                    $stmt->bindValue(':nic2', $cleanNic);
+                }
+                if ($shouldExclude) {
+                    $stmt->bindValue(':excludeId', (int)$excludeId, PDO::PARAM_INT);
+                }
+                $stmt->execute();
+                if ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                    $row['role'] = $roleDisplay;
+                    $row['table'] = $table;
+                    return $row;
+                }
+            } catch (Exception $e) {
+                continue;
+            }
+        }
+
         return false;
     }
 }

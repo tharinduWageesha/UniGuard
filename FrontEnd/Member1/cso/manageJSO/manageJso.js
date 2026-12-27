@@ -33,6 +33,7 @@ async function fetchJsoUsers() {
             fname: u.fname || '',
             lname: u.lname || '',
             name: `${u.fname || ''} ${u.lname || ''}`.trim() || u.username,
+            nic: (u.nic || meta.nic || '').trim(),
             badge: meta.badge_id || meta.badge || u.badge_id || (`JSO-${200 + parseInt(u.id)}`),
             email: u.email || '',
             username: u.username || u.email,
@@ -82,10 +83,11 @@ function renderJsoTable(dataToRender = jsoData) {
     tr.innerHTML = `
       <td>
         <div class="officer-name" style="font-weight: 700; color: #0f172a;">${escapeHtml(jso.name)}</div>
-        <div class="officer-badge" style="display: flex; gap: 6px; align-items: center; margin-top: 4px;">
+        <div class="officer-badge" style="display: flex; gap: 6px; align-items: center; margin-top: 4px; flex-wrap: wrap;">
           <span style="background: #e2e8f0; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-family: monospace; font-weight: 600;">
             <i class="fa-solid fa-id-badge"></i> ${escapeHtml(jso.badge)}
           </span>
+          ${jso.nic ? `<span style="background: #f1f5f9; color: #334155; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-family: monospace; font-weight: 600;"><i class="fa-solid fa-id-card"></i> ${escapeHtml(jso.nic)}</span>` : ''}
           <span class="status-pill ${statusClass}" style="font-size: 0.75rem;">${escapeHtml(status)}</span>
         </div>
       </td>
@@ -160,6 +162,7 @@ function filterJsoTable() {
     return (
       j.name.toLowerCase().includes(query) ||
       j.badge.toLowerCase().includes(query) ||
+      (j.nic || "").toLowerCase().includes(query) ||
       dept.toLowerCase().includes(query) ||
       j.email.toLowerCase().includes(query) ||
       j.phone.toLowerCase().includes(query)
@@ -181,6 +184,14 @@ function closeModal(modalId) {
   if (modal) modal.classList.remove("active");
 }
 
+function normalizeNic(val) {
+  return String(val || "").trim().replace(/[\s-]+/g, "").toUpperCase();
+}
+
+function isValidNic(val) {
+  return /^(?:\d{9}[VX]|\d{12})$/.test(normalizeNic(val));
+}
+
 function openAddModal() {
   const title = document.getElementById("modalTitle");
   if (title) title.textContent = "Add New JSO Account";
@@ -190,6 +201,8 @@ function openAddModal() {
 
   const idField = document.getElementById("jso-id");
   if (idField) idField.value = "";
+  const nicField = document.getElementById("jso-nic");
+  if (nicField) nicField.value = "";
 
   openModal("jsoModal");
 }
@@ -203,6 +216,8 @@ function openEditModal(id) {
 
   document.getElementById("jso-id").value = jso.id;
   document.getElementById("jso-name").value = jso.name;
+  const nicField = document.getElementById("jso-nic");
+  if (nicField) nicField.value = jso.nic || "";
   document.getElementById("jso-badge").value = jso.badge;
   document.getElementById("jso-email").value = jso.email;
   document.getElementById("jso-phone").value = jso.phone;
@@ -219,15 +234,32 @@ async function handleFormSubmit(event) {
   event.preventDefault();
 
   const saveBtn = document.getElementById("saveBtn");
-  if (saveBtn) saveBtn.disabled = true;
 
   const id = document.getElementById("jso-id").value;
   const fullName = document.getElementById("jso-name").value.trim();
+  const nicField = document.getElementById("jso-nic");
+  const nic = normalizeNic(nicField ? nicField.value : "");
   const badge = document.getElementById("jso-badge").value.trim();
   const email = document.getElementById("jso-email").value.trim();
   const phone = document.getElementById("jso-phone").value.trim();
   const department = document.getElementById("jso-dept").value;
   const status = document.getElementById("jso-status") ? document.getElementById("jso-status").value : "Active";
+
+  if (!nic) {
+    alert("NIC Number is required for every JSO account.");
+    if (nicField) nicField.focus();
+    return;
+  }
+
+  const editingJso = id ? jsoData.find((item) => String(item.id) === String(id)) : null;
+  const unchangedNic = editingJso && normalizeNic(editingJso.nic) === nic;
+  if (!unchangedNic && !isValidNic(nic)) {
+    alert("Invalid NIC format. Enter 9 digits followed by V/X (e.g., 951234567V) or 12 digits (e.g., 199512345678).");
+    if (nicField) nicField.focus();
+    return;
+  }
+
+  if (saveBtn) saveBtn.disabled = true;
 
   const nameParts = fullName.split(' ');
   const fname = nameParts[0] || fullName;
@@ -244,11 +276,13 @@ async function handleFormSubmit(event) {
         id: parseInt(id),
         fname: fname,
         lname: lname,
+        nic: nic,
         email: email,
         username: email,
         role: 'JSO',
         status: status,
         meta_data: {
+          nic: nic,
           badge_id: badge,
           phone: phone,
           assigned_sector: department
@@ -260,12 +294,14 @@ async function handleFormSubmit(event) {
         action: 'add_user',
         fname: fname,
         lname: lname,
+        nic: nic,
         email: email,
         username: email,
         password: '1234uniguard',
         role: 'JSO',
         status: status,
         meta_data: {
+          nic: nic,
           badge_id: badge,
           phone: phone,
           assigned_sector: department
@@ -349,9 +385,9 @@ window.deleteJso = toggleJsoStatus;
 function downloadJsoCsvTemplate(event) {
   if (event) event.preventDefault();
   const csvRows = [
-    "Full Name,Official Email,Phone Number,Assigned Sector,Service Badge ID",
-    "K.A. Sunimal,sunimal@uniguard.lk,0719876543,Main Gate Complex,JSO-2041",
-    "N.P. Bandara,bandara@uniguard.lk,0778765432,UCSC Sector & Computer Labs,JSO-2042"
+    "Full Name,Official Email,NIC Number,Phone Number,Assigned Sector,Service Badge ID",
+    "K.A. Sunimal,sunimal@uniguard.lk,199512345678,0719876543,Main Gate Complex,JSO-2041",
+    "N.P. Bandara,bandara@uniguard.lk,199656789012,0778765432,UCSC Sector & Computer Labs,JSO-2042"
   ];
   const blob = new Blob(["\uFEFF" + csvRows.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -398,54 +434,88 @@ async function handleBulkUploadSubmit(event) {
 
   reader.onload = async function(e) {
     const text = e.target.result;
-    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
 
     if (lines.length <= 1) {
       alert('CSV file appears empty or only contains headers.');
       return;
     }
 
+    const headerCols = lines[0].split(',').map(c => c.trim().replace(/^["']|["']$/g, '').toLowerCase());
+    const findCol = (preds, fallback) => {
+      const idx = headerCols.findIndex(h => preds.some(p => h.includes(p)));
+      return idx !== -1 ? idx : fallback;
+    };
+
+    const nameIdx = findCol(['name'], 0);
+    const emailIdx = findCol(['email'], 1);
+    const nicIdx = headerCols.findIndex(h => h.includes('nic'));
+    const phoneIdx = findCol(['phone', 'contact'], 3);
+    const deptIdx = findCol(['sector', 'dept', 'department'], 4);
+    const badgeIdx = findCol(['badge', 'service'], 5);
+
+    if (nicIdx === -1) {
+      alert('Invalid CSV format: A "NIC Number" (or "NIC") column is required for every JSO record. Please download the updated CSV template.');
+      return;
+    }
+
     let addedCount = 0;
+    let skippedCount = 0;
     // Skip header row
     for (let i = 1; i < lines.length; i++) {
       const parts = lines[i].split(',').map(p => p.trim().replace(/^["']|["']$/g, ''));
       if (parts.length >= 3) {
-        const name = parts[0];
-        const email = parts[1];
-        const phone = parts[2] || 'N/A';
-        const department = parts[3] || 'Unassigned';
-        const badge = parts[4] || `JSO-${Math.floor(2000 + Math.random() * 8000)}`;
+        const name = parts[nameIdx] || '';
+        const email = parts[emailIdx] || '';
+        const nic = normalizeNic(parts[nicIdx] || '');
+        const phone = parts[phoneIdx] || 'N/A';
+        const department = parts[deptIdx] || 'Unassigned';
+        const badge = parts[badgeIdx] || `JSO-${Math.floor(2000 + Math.random() * 8000)}`;
+
+        if (!name || !email || !isValidNic(nic)) {
+          skippedCount++;
+          continue;
+        }
 
         const nameParts = name.split(' ');
         const fname = nameParts[0] || name;
         const lname = nameParts.slice(1).join(' ') || '';
 
         try {
-          await fetch('/Uniguard/BackEnd/index.php', {
+          const res = await fetch('/Uniguard/BackEnd/index.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               action: 'add_user',
               fname: fname,
               lname: lname,
+              nic: nic,
               email: email,
               username: email,
               password: '1234uniguard',
               role: 'JSO',
               status: 'Active',
               meta_data: {
+                nic: nic,
                 badge_id: badge,
                 phone: phone,
                 assigned_sector: department
               }
             })
           });
-          addedCount++;
-        } catch (err) {}
+          const data = await res.json();
+          if (res.ok && data.status === 'success') {
+            addedCount++;
+          } else {
+            skippedCount++;
+          }
+        } catch (err) {
+          skippedCount++;
+        }
       }
     }
 
-    alert(`Successfully processed bulk upload. Added ${addedCount} JSO accounts to database.`);
+    alert(`Bulk upload processed!\n• Added: ${addedCount} JSO account(s)\n• Skipped (missing/invalid/duplicate NIC or email): ${skippedCount}`);
     clearSelectedFile();
     closeModal('bulkUploadModal');
     await fetchJsoUsers();
