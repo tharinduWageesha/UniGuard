@@ -278,7 +278,7 @@ async function handleFormSubmit(event) {
       payload.id = parseInt(id);
       url = '/Uniguard/BackEnd/index.php?action=update_user';
     } else {
-      payload.password = '1234uniguard';
+      payload.password = nic;
     }
 
     const res = await fetch(url, {
@@ -291,7 +291,7 @@ async function handleFormSubmit(event) {
     if (result.status === 'success') {
       closeModal('oicModal');
       await fetchOicUsers();
-      alert(id ? 'OIC account updated successfully.' : 'New OIC account created successfully.');
+      alert(id ? 'OIC account updated successfully.' : `New OIC account created successfully.\nDefault password: ${nic} (Officer's NIC)`);
     } else {
       alert(result.message || 'Failed to save OIC account.');
     }
@@ -459,7 +459,7 @@ async function handleBulkUploadSubmit(event) {
               nic: nic,
               email: email,
               username: email,
-              password: '1234uniguard',
+              password: nic,
               role: 'OIC',
               status: 'Active',
               meta_data: { nic: nic, badge_id: badge, phone: phone, assigned_sector: dept }

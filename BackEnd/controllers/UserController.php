@@ -29,9 +29,6 @@ class UserController
         $email = strtolower(trim($input['email'] ?? ''));
         $username = $email; // Email is the username across all accounts
         $password = trim($input['password'] ?? '');
-        if (empty($password)) {
-            $password = '1234uniguard'; // Default password for all newly created accounts
-        }
         $role = trim($input['role'] ?? 'User');
         $status = trim($input['status'] ?? 'Active');
         $metaData = $input['meta_data'] ?? null;
@@ -41,7 +38,7 @@ class UserController
         $rawNic = $input['nic'] ?? $input['nic_passport'] ?? $metaArr['nic'] ?? $metaArr['nic_passport'] ?? '';
         $nic = User::normalizeNic($rawNic);
 
-        // Validation (Password is defaulted to 1234uniguard if not provided)
+        // Validation (Password defaults to the user's normalized NIC if not provided)
         if (empty($fname) || empty($email) || empty($nic)) {
             http_response_code(400);
             echo json_encode([
@@ -87,6 +84,11 @@ class UserController
                 'message' => "Duplicate NIC: NIC '{$nic}' is already registered to an existing {$ownerRole} account ({$ownerName})."
             ]);
             return;
+        }
+
+        // Default password for all newly created accounts is the user's own NIC number
+        if (empty($password)) {
+            $password = $nic;
         }
 
         // Ensure NIC (and any top-level extra fields like phone/badge/sector) are persisted
@@ -230,7 +232,10 @@ class UserController
         if (!empty($originalRole) && strtolower(trim($originalRole)) !== strtolower(trim($role))) {
             // Role changed: remove from old role table and insert into new role table
             $this->userModel->delete($id, $originalRole);
-            $hashedPassword = !empty($password) ? password_hash($password, PASSWORD_BCRYPT) : password_hash('1234uniguard', PASSWORD_BCRYPT);
+            $fallbackPwd = !empty($metaArr['nic']) ? $metaArr['nic'] : ($existingNicVal ?: $email);
+            $hashedPassword = !empty($password)
+                ? password_hash($password, PASSWORD_BCRYPT)
+                : (!empty($existingUser['password']) ? $existingUser['password'] : password_hash($fallbackPwd, PASSWORD_BCRYPT));
             $newId = $this->userModel->create($fname, $lname, $email, $username, $hashedPassword, $role, $status, $metaData);
             $success = (bool)$newId;
         } else {

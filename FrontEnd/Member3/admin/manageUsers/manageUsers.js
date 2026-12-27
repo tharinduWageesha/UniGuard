@@ -364,20 +364,20 @@ async function handleFormSubmit(event) {
           return;
         }
       } else {
-        // Add New User (Default password "1234uniguard" assigned automatically)
+        // Add New User (User's NIC is assigned automatically as the default password)
         const result = await Auth.addUser({
           fname,
           lname,
           nic,
           email,
           username,
-          password: "1234uniguard",
+          password: nic,
           role,
           status,
           meta_data: { nic }
         });
         if (result.success) {
-          alert("New user account created successfully with default password: 1234uniguard");
+          alert(`New user account created successfully.\nDefault password: ${nic} (User's NIC)`);
         } else {
           alert(result.message || "Failed to create user.");
           return;
@@ -708,7 +708,7 @@ async function confirmBulkImport() {
     const fname = nameParts[0] || row.name;
     const lname = nameParts.slice(1).join(" ") || "";
     const username = row.email;
-    const password = "1234uniguard"; // Default password for new accounts
+    const password = row.nic; // Default password is the user's NIC number
 
     try {
       if (typeof Auth !== 'undefined') {

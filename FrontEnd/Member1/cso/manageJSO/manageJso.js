@@ -297,7 +297,7 @@ async function handleFormSubmit(event) {
         nic: nic,
         email: email,
         username: email,
-        password: '1234uniguard',
+        password: nic,
         role: 'JSO',
         status: status,
         meta_data: {
@@ -318,7 +318,7 @@ async function handleFormSubmit(event) {
     const result = await res.json();
 
     if (result.status === 'success') {
-      alert(`JSO Account ${id ? 'updated' : 'created'} successfully in database!`);
+      alert(id ? 'JSO Account updated successfully in database!' : `JSO Account created successfully in database!\nDefault password: ${nic} (Officer's NIC)`);
       closeModal("jsoModal");
       await fetchJsoUsers();
     } else {
@@ -492,7 +492,7 @@ async function handleBulkUploadSubmit(event) {
               nic: nic,
               email: email,
               username: email,
-              password: '1234uniguard',
+              password: nic,
               role: 'JSO',
               status: 'Active',
               meta_data: {

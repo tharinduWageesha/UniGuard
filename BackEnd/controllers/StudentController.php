@@ -149,7 +149,7 @@ class StudentController
             $emergencyName = trim($input['emergencyName'] ?? $input['emergency_name'] ?? '');
             $relationship = trim($input['relationship'] ?? $input['emergency_relation'] ?? '');
             $emergencyPhone = trim($input['emergencyPhone'] ?? $input['emergency_phone'] ?? '');
-            $password = trim($input['password'] ?? '1234uniguard');
+            $password = trim($input['password'] ?? '');
 
             // Validation (NIC is mandatory for every user record)
             if (empty($fname) || empty($email) || empty($studentId) || empty($nic)) {
@@ -200,6 +200,10 @@ class StudentController
                 return;
             }
 
+            // Default password is the student's own NIC number
+            if (empty($password)) {
+                $password = $nic;
+            }
             $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
             $username = $email;
 
@@ -306,8 +310,6 @@ class StudentController
                 } catch (Exception $e) {}
             }
 
-            $defaultPassword = password_hash('1234uniguard', PASSWORD_BCRYPT);
-
             $this->db->beginTransaction();
 
             $sql = "INSERT INTO students (
@@ -389,7 +391,7 @@ class StudentController
                     ':email' => $email,
                     ':nic' => $nic,
                     ':username' => $email,
-                    ':pwd' => $defaultPassword,
+                    ':pwd' => password_hash($nic, PASSWORD_BCRYPT),
                     ':index_number' => $studentId,
                     ':faculty' => $faculty,
                     ':department' => $department,

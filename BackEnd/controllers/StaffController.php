@@ -151,7 +151,7 @@ class StaffController
             $emergencyName = trim($input['emergencyName'] ?? $input['emergency_name'] ?? '');
             $relationship = trim($input['relationship'] ?? $input['emergency_relation'] ?? '');
             $emergencyPhone = trim($input['emergencyPhone'] ?? $input['emergency_phone'] ?? '');
-            $password = trim($input['password'] ?? '1234uniguard');
+            $password = trim($input['password'] ?? '');
 
             // Validation (NIC is mandatory for every user record)
             if (empty($fname) || empty($email) || empty($staffId) || empty($nic)) {
@@ -202,6 +202,10 @@ class StaffController
                 return;
             }
 
+            // Default password is the staff member's own NIC number
+            if (empty($password)) {
+                $password = $nic;
+            }
             $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
             $username = $email;
 
@@ -310,8 +314,6 @@ class StaffController
                 } catch (Exception $e) {}
             }
 
-            $defaultPassword = password_hash('1234uniguard', PASSWORD_BCRYPT);
-
             $this->db->beginTransaction();
 
             $sql = "INSERT INTO staff (
@@ -395,7 +397,7 @@ class StaffController
                     ':email' => $email,
                     ':nic' => $nic,
                     ':username' => $email,
-                    ':pwd' => $defaultPassword,
+                    ':pwd' => password_hash($nic, PASSWORD_BCRYPT),
                     ':employee_id' => $staffId,
                     ':faculty' => $faculty,
                     ':department' => $department,
