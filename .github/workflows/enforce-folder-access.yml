@@ -1,0 +1,59 @@
+name: Enforce Member Folder Access
+
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  check-folder-ownership:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify changed files match member folder permissions
+        env:
+          PR_AUTHOR: ${{ github.actor }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "Checking PR author: $PR_AUTHOR"
+
+          # Repo lead / Member 1 (@tharinduWageesha) can maintain shared files and review/fix across repo
+          if [ "${PR_AUTHOR,,}" = "tharinduwageesha" ]; then
+            echo "Project lead ($PR_AUTHOR) — full access allowed."
+            exit 0
+          fi
+
+          # Determine allowed Frontend folder per member
+          ALLOWED_FE=""
+          case "${PR_AUTHOR,,}" in
+            amashalakshan) ALLOWED_FE="FrontEnd/Member 2/" ;;
+            hasali12345)   ALLOWED_FE="FrontEnd/Member3/" ;;
+            uthum7)        ALLOWED_FE="FrontEnd/Member 4/" ;;
+            *)
+              echo "::error::Unknown contributor '$PR_AUTHOR'. Contact @tharinduWageesha to be added to folder access rules."
+              exit 1
+              ;;
+          esac
+
+          echo "Allowed paths for $PR_AUTHOR: BackEnd/ and $ALLOWED_FE"
+          VIOLATIONS=0
+
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            if [[ "$file" == BackEnd/* ]] || [[ "$file" == "$ALLOWED_FE"* ]] || [[ "$file" == "FrontEnd/auth.js" ]] || [[ "$file" == "FrontEnd/forgotPassword.js" ]]; then
+              echo "OK: $file"
+            else
+              echo "::error::Unauthorized path modified by $PR_AUTHOR: $file (allowed: BackEnd/ and $ALLOWED_FE)"
+              VIOLATIONS=$((VIOLATIONS + 1))
+            fi
+          done < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+
+          if [ "$VIOLATIONS" -gt 0 ]; then
+            echo "Found $VIOLATIONS unauthorized file modification(s)."
+            exit 1
+          fi
+          echo "All modified files are within permitted folders."

@@ -1,0 +1,20 @@
+# ==============================================================================
+# UniGuard Team Code Ownership Rules
+# ==============================================================================
+# Shared BackEnd & global auth helpers: reviewed by project lead (@tharinduWageesha)
+/BackEnd/                   @tharinduWageesha
+/FrontEnd/auth.js           @tharinduWageesha
+/FrontEnd/forgotPassword.js @tharinduWageesha
+/FrontEnd/resetPassword.html @tharinduWageesha
+
+# Member 1 — Tharindu Wageesha (CSO, OIC, JSO)
+/FrontEnd/Member1/          @tharinduWageesha
+
+# Member 2 — Amasha Lakshan (University Management & Visitor)
+/FrontEnd/Member\ 2/        @AmashaLakshan
+
+# Member 3 — Hasali (Admin, Student & Staff)
+/FrontEnd/Member3/          @Hasali12345
+
+# Member 4 — Uthum (Help Centre / Support)
+/FrontEnd/Member\ 4/        @uthum7
