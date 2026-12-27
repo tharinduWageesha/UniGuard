@@ -6,6 +6,8 @@
   <title>Register Visitor | UniGuard Security</title>
   <link rel="stylesheet" href="../../shared/base.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="../visitor-notifications.css">
 </head>
 <body>
   <div class="app-shell">
@@ -26,8 +28,6 @@
       <a href="../registerVisitor/registerVisitor.html" class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span>Visitor Form</span></a>
       <a href="../visitorPass/visitorPass.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h5M14 14h4"/></svg><span>Visitor Pass</span></a>
       <a href="../approvalStatus/approvalStatus.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg><span>Approval Status</span></a>
-      <!--<a href="../notifications/notifications.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Notifications</span></a>
-      <a href="../profile/profile.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Profile</span></a>-->
     </nav>
     <div class="sidebar-logout">
       <button class="btn-logout" type="button" data-logout><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span>Logout</span></button>
@@ -113,9 +113,9 @@
                 <span class="field-error">Full name is required.</span>
               </div>
               <div class="form-group">
-                <label for="nic">NIC / Passport No.<span class="required">*</span></label>
+                <label for="nic">NIC<span class="required">*</span></label>
                 <input type="text" id="nic" name="nic" placeholder="e.g. 200145601234" required>
-                <span class="field-error">NIC / Passport number is required.</span>
+                <span class="field-error">NIC is required.</span>
               </div>
               <div class="form-group">
                 <label for="contact">Contact Number<span class="required">*</span></label>
@@ -131,11 +131,11 @@
                 <label for="purpose">Purpose of Visit<span class="required">*</span></label>
                 <select id="purpose" name="purpose" required>
                   <option value="">Select purpose</option>
-                  <option value="meeting">Official Meeting</option>
-                  <option value="event">Campus Event</option>
-                  <option value="academic">Academic / Research Visit</option>
-                  <option value="delivery">Delivery / Vendor Visit</option>
-                  <option value="other">Other</option>
+                  <option value="Official Meeting">Official Meeting</option>
+                  <option value="Campus Event">Campus Event</option>
+                  <option value="Academic / Research Visit">Academic / Research Visit</option>
+                  <option value="Delivery / Vendor Visit">Delivery / Vendor Visit</option>
+                  <option value="Other">Other</option>
                 </select>
                 <span class="field-error">Please select a purpose.</span>
               </div>
@@ -143,12 +143,13 @@
                 <label for="hostDept">Department to Visit<span class="required">*</span></label>
                 <select id="hostDept" name="hostDept" required>
                   <option value="">Select department</option>
-                  <option value="ucsc">UCSC</option>
-                  <option value="science">Faculty of Science</option>
-                  <option value="arts">Faculty of Arts</option>
-                  <option value="admin">Faculty of Law</option>
-                  <option value="admin">Faculty of Education</option>
-
+                  <option value="UCSC">UCSC</option>
+                  <option value="Faculty of Science">Faculty of Science</option>
+                  <option value="Faculty of Arts">Faculty of Arts</option>
+                  <option value="Faculty of Law">Faculty of Law</option>
+                  <option value="Faculty of Education">Faculty of Education</option>
+                  <option value="Administration">Administration</option>
+                  <option value="Main Library">Main Library</option>
                 </select>
                 <span class="field-error">Please select a department.</span>
               </div>
@@ -165,11 +166,13 @@
               <div class="form-group">
                 <label for="vehicleNo">Vehicle Number (optional)</label>
                 <input type="text" id="vehicleNo" name="vehicleNo" placeholder="e.g. WP CAB-1234">
+                <span class="field-error">Please enter a valid vehicle number.</span>
               </div>
               
               <div class="form-group full">
                 <label for="notes">Additional Notes</label>
-                <textarea id="notes" name="notes" placeholder="Any other information the security team should know"></textarea>
+                <textarea id="notes" name="notes" placeholder="Any other information the security team should know" maxlength="500"></textarea>
+                <span class="field-error">Additional notes cannot exceed 500 characters.</span>
               </div>
             </div>
             <div class="form-actions">
@@ -189,5 +192,6 @@
   <script src="../../../auth.js"></script>
   <script src="../../shared/base.js"></script>
   <script src="registerVisitor.js"></script>
+  <script src="../visitor-notifications.js"></script>
 </body>
 </html>

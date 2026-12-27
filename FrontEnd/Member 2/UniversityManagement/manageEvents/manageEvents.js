@@ -161,7 +161,8 @@ async function handleRegisterEvent(e) {
     venue: eventVenue,
     expectedAttendees,
     contactNumber: eventContact,
-    description: eventDescription
+    description: eventDescription,
+    status: 'Registered'
   };
 
   const submitBtn = e.target.querySelector("button[type='submit']");
@@ -303,10 +304,18 @@ async function handleUpdateEvent(e) {
 }
 
 /**
- * Handle event deletion (DELETE CRUD action)
+ * Handle event deletion (DELETE CRUD action) with double asking questions permanently
  */
 async function deleteEventFromDB(eventId, eventTitle) {
-  if (!confirm(`Are you sure you want to permanently delete event "${eventTitle}"?`)) {
+  // Question 1 of 2
+  const firstConfirm = confirm(`[Question 1 of 2]\nAre you sure you want to delete event "${eventTitle}"?`);
+  if (!firstConfirm) {
+    return;
+  }
+
+  // Question 2 of 2 (Permanent Deletion Warning)
+  const secondConfirm = confirm(`[Question 2 of 2 - PERMANENT DELETION WARNING]\nThis action is permanent and will completely erase this event and all associated security records from the UniGuard database.\n\nDo you want to permanently delete this event?`);
+  if (!secondConfirm) {
     return;
   }
 
@@ -320,7 +329,7 @@ async function deleteEventFromDB(eventId, eventTitle) {
     const result = await response.json();
 
     if (response.ok && result.status === "success") {
-      alert("Event deleted successfully from database.");
+      alert("✅ Event permanently deleted from database.");
       await loadEventsFromDB();
     } else {
       alert(result.message || "Failed to delete event.");

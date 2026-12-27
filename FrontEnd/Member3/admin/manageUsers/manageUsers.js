@@ -16,18 +16,11 @@ function normalizeRole(roleStr) {
   return roleStr;
 }
 
-let userData = [
-  { id: 1, uid: "Student_1", name: "T.W Abeysekera", email: "abeysekera@stu.cmb.ac.lk", phone: "+94 71 234 5678", idNumber: "2021/CS/001", role: "Student", original_role: "Student", status: "Active" },
-  { id: 2, uid: "Student_2", name: "H.T Wijenayaka", email: "wijenayaka@stu.cmb.ac.lk", phone: "+94 77 345 6789", idNumber: "2021/CS/002", role: "Student", original_role: "Student", status: "Active" },
-  { id: 3, uid: "Staff_3", name: "A.M.D Amna", email: "amna.staff@cmb.ac.lk", phone: "+94 76 456 7890", idNumber: "STF-102", role: "Staff", original_role: "Staff", status: "Active" },
-  { id: 4, uid: "CSO_4", name: "Susantha De Silva", email: "susantha@uniguard.lk", phone: "+94 70 112 2334", idNumber: "CSO-001", role: "CSO", original_role: "Chief Security Officer", status: "Active" },
-  { id: 5, uid: "JSO_5", name: "K.L. Ranasinghe", email: "ranasinghe@uniguard.lk", phone: "+94 77 412 8901", idNumber: "SEC-089", role: "JSO", original_role: "Security Officer", status: "Active" },
-  { id: 6, uid: "Student_6", name: "J.K. Fonseka", email: "fonseka@stu.cmb.ac.lk", phone: "+94 75 998 1122", idNumber: "2021/CS/044", role: "Student", original_role: "Student", status: "Deactivated" }
-];
+let userData = [];
 
 let currentPage = 1;
 const rowsPerPage = 10;
-let currentFilteredData = [...userData];
+let currentFilteredData = [];
 
 document.addEventListener("DOMContentLoaded", () => {
   startLiveClock();
@@ -75,8 +68,8 @@ async function loadUsersFromDB() {
           lname: u.lname || '',
           email: u.email || u.username,
           username: u.username,
-          phone: "+94 77 000 0000",
-          idNumber: u.username,
+          phone: u.phone || u.contact_phone || (u.meta_data ? u.meta_data.phone : '') || "--",
+          idNumber: u.index_number || u.employee_id || u.badge_id || u.nic || u.username,
           role: normRole,
           original_role: u.role || normRole,
           status: u.status || "Active"
@@ -185,9 +178,15 @@ function renderUserTable(dataToRender = currentFilteredData) {
             <button class="btn-icon" title="Edit Account" onclick="openEditModal('${user.uid}')">
               <i class="fa-solid fa-pen-to-square"></i>
             </button>
-            <button class="btn-icon delete" title="Delete Account" onclick="deleteUser('${user.uid}')">
-              <i class="fa-solid fa-trash-can"></i>
-            </button>
+            ${user.status === 'Active' ? `
+              <button class="btn-icon deactivate" title="Deactivate Account (Preserves Audit Logs)" onclick="toggleUserStatus('${user.uid}')">
+                <i class="fa-solid fa-user-slash" style="color:#ea580c;"></i>
+              </button>
+            ` : `
+              <button class="btn-icon reactivate" title="Reactivate Account" onclick="toggleUserStatus('${user.uid}')">
+                <i class="fa-solid fa-user-check" style="color:#16a34a;"></i>
+              </button>
+            `}
           </div>
         </td>
       `;
@@ -228,10 +227,16 @@ function openAddModal() {
   document.getElementById("user-uid").value = "";
   document.getElementById("user-original-role").value = "";
 
+  const passwordGroup = document.getElementById("user-password-group");
+  if (passwordGroup) passwordGroup.style.display = "none";
+
+  const defaultNotice = document.getElementById("default-password-notice");
+  if (defaultNotice) defaultNotice.style.display = "flex";
+
   const passwordInput = document.getElementById("user-password");
   if (passwordInput) {
-    passwordInput.setAttribute("required", "required");
-    passwordInput.placeholder = "Account Password";
+    passwordInput.removeAttribute("required");
+    passwordInput.value = "";
   }
 
   const statusElem = document.getElementById("user-status");
@@ -251,11 +256,17 @@ function openEditModal(uid) {
   document.getElementById("user-name").value = user.name || `${user.fname || ''} ${user.lname || ''}`.trim();
   document.getElementById("user-email").value = user.email || '';
 
+  const passwordGroup = document.getElementById("user-password-group");
+  if (passwordGroup) passwordGroup.style.display = "block";
+
+  const defaultNotice = document.getElementById("default-password-notice");
+  if (defaultNotice) defaultNotice.style.display = "none";
+
   const passwordInput = document.getElementById("user-password");
   if (passwordInput) {
     passwordInput.removeAttribute("required");
     passwordInput.value = "";
-    passwordInput.placeholder = "Leave blank to keep current password";
+    passwordInput.placeholder = "Leave blank to keep existing password";
   }
 
   const roleElem = document.getElementById("user-role");
@@ -315,22 +326,18 @@ async function handleFormSubmit(event) {
           return;
         }
       } else {
-        // Add New User
-        if (!password) {
-          alert("Password is required for creating a new user account.");
-          return;
-        }
+        // Add New User (Default password "1234uniguard" assigned automatically)
         const result = await Auth.addUser({
           fname,
           lname,
           email,
           username,
-          password,
+          password: "1234uniguard",
           role,
           status
         });
         if (result.success) {
-          alert("New user account added successfully!");
+          alert("New user account created successfully with default password: 1234uniguard");
         } else {
           alert(result.message || "Failed to create user.");
           return;
@@ -383,27 +390,39 @@ async function toggleStatus(uid) {
   updateMetrics();
 }
 
-async function deleteUser(uid) {
+async function toggleUserStatus(uid) {
   const user = userData.find(item => item.uid === String(uid) || String(item.id) === String(uid));
   const userName = user ? user.name : `User #${uid}`;
+  const isCurrentlyActive = (user && user.status === 'Active');
+  const actionName = isCurrentlyActive ? 'deactivate' : 'reactivate';
+  const targetStatus = isCurrentlyActive ? 'Deactivated' : 'Active';
 
-  if (confirm(`Are you sure you want to permanently delete account "${userName}"?`)) {
+  const confirmMsg = isCurrentlyActive
+    ? `Are you sure you want to deactivate account "${userName}"?\n\nThe user will be blocked from logging in, but all historical activity logs and audit records will remain preserved.`
+    : `Are you sure you want to reactivate account "${userName}"?\n\nThe user will regain full access to their dashboard.`;
+
+  if (confirm(confirmMsg)) {
     if (user && typeof Auth !== 'undefined') {
-      const result = await Auth.deleteUser(user.id, user.original_role || user.role);
+      const result = await Auth.toggleUserStatus(user.id, user.original_role || user.role, targetStatus);
       if (result.success) {
-        alert("User account deleted successfully.");
+        alert(result.message || `User account successfully ${actionName}d.`);
         await loadUsersFromDB();
         return;
       } else {
-        alert(result.message || "Failed to delete user.");
+        alert(result.message || `Failed to ${actionName} user.`);
         return;
       }
     }
-    userData = userData.filter(item => item.uid !== String(uid) && String(item.id) !== String(uid));
+    if (user) {
+      user.status = targetStatus;
+    }
     filterByUsername();
     updateMetrics();
   }
 }
+
+// Retain deleteUser as an alias to toggleUserStatus
+window.deleteUser = toggleUserStatus;
 
 // ==========================================
 // ==========================================
@@ -639,7 +658,7 @@ async function confirmBulkImport() {
     const fname = nameParts[0] || row.name;
     const lname = nameParts.slice(1).join(" ") || "";
     const username = row.email;
-    const password = "Password@123"; // Initial password for bulk imported accounts
+    const password = "1234uniguard"; // Default password for new accounts
 
     try {
       if (typeof Auth !== 'undefined') {

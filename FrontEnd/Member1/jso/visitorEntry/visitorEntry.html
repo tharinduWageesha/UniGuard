@@ -4,17 +4,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>UniGuard - JSO Visitor Entry</title>
+  <title>UniGuard - JSO Visitor Entry &amp; Gate Clearance</title>
 
   <link rel="stylesheet" href="../../assets/css/common.css">
-  <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="styles.css?v=3.0">
+  <link rel="stylesheet" href="/Uniguard/FrontEnd/Member1/jso/jso-notifications.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 
 <body>
   <div class="dashboard-container">
 
-    <!-- SIDEBAR -->
+    <!-- SIDEBAR (Preserved) -->
     <aside class="sidebar">
       <div class="brand-header">
         <div class="brand-logo">
@@ -32,35 +33,28 @@
         <a href="../myTasks/myTasks.html" class="nav-item"><i class="fa-solid fa-tasks"></i> My Tasks</a>
         <a href="../scanBarcode/scanner.html" class="nav-item"><i class="fa-solid fa-barcode"></i> Scan Barcode</a>
         <a href="visitorEntry.html" class="nav-item active"><i class="fa-solid fa-id-card"></i> Visitor Entry</a>
-        <a href="../nightVehicle/nightVehicle.html" class="nav-item"><i class="fa-solid fa-car-side"></i> Night Vehicle
-          Entry</a>
-        <a href="../vehicleRecords/vehicleRecords.html" class="nav-item"><i class="fa-solid fa-clipboard-list"></i>
-          Vehicle Records</a>
+        <a href="../nightVehicle/nightVehicle.html" class="nav-item"><i class="fa-solid fa-car-side"></i> Night Vehicle Entry</a>
+        <a href="../vehicleRecords/vehicleRecords.html" class="nav-item"><i class="fa-solid fa-clipboard-list"></i> Vehicle Records</a>
         <a href="../lostFound/lostFound.html" class="nav-item"><i class="fa-solid fa-box"></i> Lost &amp; Found</a>
       </nav>
 
       <div class="sidebar-footer">
-        <button class="btn-logout" data-href="../loginPage.html"><i class="fa-solid fa-power-off"></i> LOGOUT</button>
+        <button class="btn-logout" data-href="/Uniguard/FrontEnd/Member1/jso/loginPage.html" onclick="handleJsoDirectLogout(event)">
+          <i class="fa-solid fa-power-off"></i> LOGOUT
+        </button>
       </div>
     </aside>
 
     <!-- MAIN CONTENT -->
     <main class="main-wrapper">
 
-      <!-- TOPBAR HEADER -->
+      <!-- TOPBAR HEADER (Preserved) -->
       <header class="topbar">
         <div class="welcome-greet">
           <div class="welcome-icon"><i class="fa-solid fa-sun"></i></div>
           <div class="welcome-text">
             <span class="welcome-hi">Good morning,</span>
-            <span class="welcome-name">L.</span>
-          </div>
-          <div class="officer-status-picker" data-status-picker>
-            <span class="status-indicator-dot active" data-status-dot></span>
-            <select class="status-select" data-status-select title="Change your active status">
-              <option value="On Active">On Active</option>
-              <option value="On Leave">On Leave</option>
-            </select>
+            <span class="welcome-name">Officer</span>
           </div>
         </div>
 
@@ -73,7 +67,7 @@
           <div class="notification-wrapper">
             <div class="notification-icon" id="notifBell">
               <i class="fa-regular fa-bell"></i>
-              <span class="badge" id="notifBadge">3</span>
+              <span class="badge" id="notifBadge" style="display:none;">0</span>
             </div>
             <div class="notification-dropdown" id="notifDropdown">
               <div class="notif-header">
@@ -81,32 +75,11 @@
                 <a href="#" id="notifMarkRead">Mark all as read</a>
               </div>
               <div class="notif-list">
-                <div class="notif-item unread">
-                  <div class="notif-icon danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                  <div class="notif-body">
-                    <p class="notif-title">Critical Incident Alert</p>
-                    <p class="notif-desc">Unauthorized breach reported at Gate 02. OIC assigned.</p>
-                    <span class="notif-time">10 mins ago</span>
-                  </div>
-                </div>
-                <div class="notif-item unread">
-                  <div class="notif-icon warning"><i class="fa-solid fa-id-card"></i></div>
-                  <div class="notif-body">
-                    <p class="notif-title">VIP Visitor Request</p>
-                    <p class="notif-desc">Pending clearance approval for Ministry Delegation.</p>
-                    <span class="notif-time">45 mins ago</span>
-                  </div>
-                </div>
-                <div class="notif-item">
-                  <div class="notif-icon info"><i class="fa-solid fa-file-lines"></i></div>
-                  <div class="notif-body">
-                    <p class="notif-title">Daily Operations Report</p>
-                    <p class="notif-desc">Jayasinghe submitted shift summary report.</p>
-                    <span class="notif-time">2 hours ago</span>
-                  </div>
+                <div style="padding: 1.5rem; text-align: center; color: #94a3b8; font-size: 0.82rem;">
+                  <i class="fa-solid fa-spinner fa-spin" style="margin-right: 6px;"></i> Loading notifications...
                 </div>
               </div>
-              <a href="#" class="notif-footer">View All Activity Logs</a>
+              <a href="/Uniguard/FrontEnd/Member1/jso/visitorEntry/visitorEntry.html" class="notif-footer">Check Visitor Gate Clearances &rarr;</a>
             </div>
           </div>
 
@@ -122,77 +95,196 @@
         </div>
       </header>
 
+      <!-- REDESIGNED BODY CONTENT -->
       <div class="dashboard-content">
+        <div class="jv-wrap">
 
-        <div class="page-header">
-          <div>
-            <h1 class="page-title">Visitor Entry & Exit Management</h1>
+          <!-- CLEAN HEADER + SINGLE GATE SELECTOR -->
+          <div class="jv-header">
+            <div>
+              <h1>Visitor Entry</h1>
+              <p class="jv-sub">Verify OIC-approved visitor passes and record campus entry or exit.</p>
+            </div>
+            <div class="jv-gate-control">
+              <label for="gateSelect">Gate</label>
+              <select id="gateSelect" class="jv-gate-select">
+                <option value="Gate 01 - Main Entrance" selected>Gate 01 - Main Entrance</option>
+                <option value="Gate 02 - Science Faculty Gate">Gate 02 - Science Faculty Gate</option>
+                <option value="Gate 03 - Arts Block Gate">Gate 03 - Arts Block Gate</option>
+                <option value="Gate 04 - UCSC Gate">Gate 04 - UCSC Gate</option>
+              </select>
+            </div>
           </div>
+
+          <!-- COMPACT HORIZONTAL KPI STRIP (Miller's Law: 4 Chunks, Minimal Vertical Height) -->
+          <section class="jv-kpi-strip" aria-label="Visitor Summary">
+            <div class="jv-kpi">
+              <span class="jv-kpi-val" id="statInsideCount">0</span>
+              <span class="jv-kpi-lbl">Inside Campus</span>
+            </div>
+            <div class="jv-kpi">
+              <span class="jv-kpi-val" id="statTodayEntries">0</span>
+              <span class="jv-kpi-lbl">Today Entries</span>
+            </div>
+            <div class="jv-kpi">
+              <span class="jv-kpi-val" id="statTodayExits">0</span>
+              <span class="jv-kpi-lbl">Today Exits</span>
+            </div>
+            <div class="jv-kpi">
+              <span class="jv-kpi-val" id="statTodayPasses">0</span>
+              <span class="jv-kpi-lbl">Scheduled Today</span>
+            </div>
+          </section>
+
+          <!-- UNIFIED PASS LOOKUP + VERIFICATION WORKSPACE (Jakob's Law: Matches Scanner) -->
+          <section class="jv-workspace" id="verificationDetailsCard">
+            <div class="jv-lookup-bar">
+              <div class="jv-input-wrap">
+                <i class="fa-solid fa-id-card jv-input-icon"></i>
+                <input type="text" class="jv-input" id="visitorInput" placeholder="Enter Visitor Pass ID (e.g. VP-2026-0020), NIC, or vehicle no..." autocomplete="off">
+              </div>
+              <button type="button" class="jv-btn-primary" id="loadVisitorBtn">
+                <i class="fa-solid fa-user-check"></i> Verify Pass
+              </button>
+              <button type="button" class="jv-btn-ghost" id="clearVisitorBtn">
+                Clear
+              </button>
+            </div>
+
+            <div class="jv-result-head">
+              <span class="jv-result-label">Verification Status</span>
+              <span id="visitorStatusBadge" class="status-badge ready">
+                <span class="jv-dot"></span> Ready
+              </span>
+            </div>
+
+            <div class="jv-result-body" id="verificationContainer">
+
+              <!-- COMPACT IDLE STATE -->
+              <div id="resultEmpty" class="jv-empty-state">
+                <div class="jv-empty-icon"><i class="fa-solid fa-id-card-clip"></i></div>
+                <div>
+                  <h4>Ready to verify a visitor pass</h4>
+                  <p>Enter a Pass ID, NIC number, or vehicle registration above to inspect clearance and log entry or exit.</p>
+                </div>
+              </div>
+
+              <!-- VERIFIED / DENIED STATE -->
+              <div id="resultPanel" class="verification-loaded-content" style="display: none;">
+
+                <div id="clearanceBanner" class="clearance-banner authorized">
+                  <i id="clearanceBannerIcon" class="fa-solid fa-circle-check"></i>
+                  <div class="clearance-banner-text">
+                    <strong id="clearanceBannerTitle">ACCESS AUTHORIZED</strong>
+                    <span id="clearanceBannerDesc">Visitor pass verified and authorized for entry.</span>
+                  </div>
+                </div>
+
+                <div id="visitorDataBody">
+                  <div class="v-profile-row">
+                    <div class="v-avatar-circle" id="resultAvatar">RJ</div>
+                    <div class="v-meta-info">
+                      <div class="v-meta-name" id="resultName">--</div>
+                      <div class="v-badges-wrap">
+                        <span class="badge-ref-id" id="resultRefNo">--</span>
+                        <span class="badge-status-pill pass-issued" id="resultPassStatus">Pass Issued</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="v-details-grid jv-details-grid">
+                    <div class="v-detail-item">
+                      <span class="v-detail-label">NIC / ID</span>
+                      <span class="v-detail-val" id="resultNic">--</span>
+                    </div>
+                    <div class="v-detail-item">
+                      <span class="v-detail-label">Host Department</span>
+                      <span class="v-detail-val" id="resultDept">--</span>
+                    </div>
+                    <div class="v-detail-item">
+                      <span class="v-detail-label">Purpose</span>
+                      <span class="v-detail-val" id="resultPurpose">--</span>
+                    </div>
+                    <div class="v-detail-item">
+                      <span class="v-detail-label">Scheduled Time</span>
+                      <span class="v-detail-val" id="resultDateTime">--</span>
+                    </div>
+                    <div class="v-detail-item">
+                      <span class="v-detail-label">Vehicle</span>
+                      <span class="v-detail-val" id="resultVehicle">--</span>
+                    </div>
+                    <div class="v-detail-item">
+                      <span class="v-detail-label">Contact</span>
+                      <span class="v-detail-val" id="resultContact">--</span>
+                    </div>
+                    <div class="v-detail-item">
+                      <span class="v-detail-label">Issued By</span>
+                      <span class="v-detail-val" id="resultIssuedBy">--</span>
+                    </div>
+                    <div class="v-detail-item">
+                      <span class="v-detail-label">Campus Presence</span>
+                      <span class="v-detail-val" id="resultPresence">--</span>
+                    </div>
+                  </div>
+
+                  <div class="movement-action-row">
+                    <button type="button" class="btn-move-action btn-move-entry" id="recordEntryBtn">
+                      <i class="fa-solid fa-right-to-bracket"></i> Record Entry
+                    </button>
+                    <button type="button" class="btn-move-action btn-move-exit" id="recordExitBtn">
+                      <i class="fa-solid fa-arrow-right-from-bracket"></i> Record Exit
+                    </button>
+                  </div>
+                  <div class="action-rule-hint" id="actionRuleHint">
+                    Entry is enabled when outside; Exit is enabled when inside campus.
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+          </section>
+
+          <!-- TODAY'S VISITOR MOVEMENTS (Streamlined 6 Columns — Removed Redundant Hardcoded Column) -->
+          <section class="jv-log-card">
+            <div class="jv-log-head">
+              <div>
+                <h2>Today's Visitor Movements</h2>
+                <span class="jv-log-sub" id="logIndicatorText">Loading today's movements...</span>
+              </div>
+              <div class="jv-search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="visitorLogSearch" class="jv-search-input" placeholder="Search visitor, pass ID, or NIC...">
+                <button type="button" id="btnClearVisitorSearch" class="btn-clear-search" style="display: none;" title="Clear search">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table jv-table" id="logTable">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Gate</th>
+                    <th>Pass ID</th>
+                    <th>Visitor</th>
+                    <th>Officer</th>
+                    <th style="text-align:right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="logTableBody">
+                  <tr>
+                    <td colspan="6" style="text-align: center; color: #64748b; padding: 1.5rem;">
+                      Loading today's visitor movements...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
         </div>
-
-        <section class="charts-grid">
-          <!-- VISITOR LOOKUP / DIRECT PASS INPUT -->
-          <div class="chart-card flex-1">
-            <h3><i class="fa-solid fa-id-card"></i> FIND VISITOR PASS</h3>
-            <p class="section-desc">Enter a Visitor Pass ID or National Identity Card (NIC) number to load visitor
-              details.</p>
-
-            <div class="barcode-wrapper" id="lookupZone">
-              <div class="form-group text-left" style="width:100%">
-                <label for="visitorInput">Visitor Pass ID / NIC Number</label>
-                <input type="text" class="form-control" id="visitorInput" placeholder="e.g. VIS-482913 or 198812345V">
-              </div>
-              <button class="btn-primary" id="loadVisitorBtn"><i class="fa-solid fa-user-check"></i> Load Visitor
-                Details</button>
-            </div>
-          </div>
-
-          <!-- VISITOR DETAILS PANEL -->
-          <div class="chart-card flex-1">
-            <h3><i class="fa-solid fa-address-card"></i> VISITOR DETAILS</h3>
-            <div id="resultEmpty" class="section-desc">No visitor pass loaded yet. Details will appear here.</div>
-
-            <div id="resultPanel" style="display:none">
-              <div class="scan-result-card">
-                <div class="avatar-initial avatar-lg" id="resultAvatar">--</div>
-                <dl>
-                  <dt>Visitor Name</dt>
-                  <dd id="resultName">--</dd>
-                  <dt>Pass ID / NIC</dt>
-                  <dd id="resultId">--</dd>
-                  <dt>Department</dt>
-                  <dd id="resultDept">--</dd>
-                </dl>
-              </div>
-              <div class="form-actions">
-                <button class="btn-secondary" id="recordExitBtn"><i class="fa-solid fa-arrow-right-from-bracket"></i>
-                  Record Exit</button>
-                <button class="btn-primary" id="recordEntryBtn"><i class="fa-solid fa-right-to-bracket"></i> Record
-                  Entry</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- VISITOR GATE LOG -->
-        <section class="table-card">
-          <div class="table-header">
-            <h3><i class="fa-solid fa-clock-rotate-left"></i> Today's Visitor Log</h3>
-          </div>
-          <table class="data-table" id="logTable">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Visitor Pass ID</th>
-                <th>Visitor Name</th>
-                <th>Department / Purpose</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="logTableBody"></tbody>
-          </table>
-        </section>
-
       </div>
 
       <!-- FOOTER -->
@@ -203,65 +295,11 @@
       </footer>
 
     </main>
-
   </div>
 
-  <script src="../../assets/js/common.js"></script>
-  <script src="visitorEntry.js"></script>
-
-<script>
-(function() {
-  document.addEventListener('DOMContentLoaded', function () {
-    var notifBell = document.getElementById('notifBell');
-    var notifDropdown = document.getElementById('notifDropdown');
-    var notifMarkRead = document.getElementById('notifMarkRead');
-    var notifBadge = document.getElementById('notifBadge');
-
-    if (notifBell && notifDropdown) {
-      notifBell.addEventListener('click', function (e) {
-        e.stopPropagation();
-        notifDropdown.classList.toggle('open');
-      });
-      document.addEventListener('click', function (e) {
-        if (!notifDropdown.contains(e.target) && !notifBell.contains(e.target)) {
-          notifDropdown.classList.remove('open');
-        }
-      });
-    }
-
-    if (notifMarkRead) {
-      notifMarkRead.addEventListener('click', function (e) {
-        e.preventDefault();
-        document.querySelectorAll('#notifDropdown .notif-item.unread').forEach(function (item) {
-          item.classList.remove('unread');
-        });
-        if (notifBadge) notifBadge.style.display = 'none';
-      });
-    }
-  });
-})();
-</script>
-<script>
-
-function updateGreeting() {
-  const elements = document.querySelectorAll(".welcome-hi");
-  if (!elements.length) return;
-  const hour = new Date().getHours();
-  let greetingText = "Good morning";
-  if (hour >= 12 && hour < 17) {
-    greetingText = "Good afternoon";
-  } else if (hour >= 17) {
-    greetingText = "Good evening";
-  }
-  elements.forEach((el) => {
-    const text = el.textContent || "";
-    const hasComma = text.trim().endsWith(",");
-    el.textContent = greetingText + (hasComma ? "," : "");
-  });
-}
-
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", updateGreeting); } else { updateGreeting(); } })();
-</script>
+  <script src="../../assets/js/common.js?v=2.1"></script>
+  <script src="visitorEntry.js?v=3.0"></script>
+  <script src="/Uniguard/FrontEnd/Member1/jso/jso-notifications.js"></script>
 </body>
 
 </html>

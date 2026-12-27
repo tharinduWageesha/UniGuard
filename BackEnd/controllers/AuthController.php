@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../models/User.php';
+require_once __DIR__ . '/../services/CommunicationService.php';
 
 class AuthController
 {
@@ -34,14 +35,22 @@ class AuthController
             return;
         }
 
-        // Search user by username or email
-        $user = $this->userModel->findByUsernameOrEmail($username);
+        $requiredRole = trim($input['required_role'] ?? '');
+
+        // Search user by username or email (prioritizing required portal role if specified)
+        $user = null;
+        if (!empty($requiredRole)) {
+            $user = $this->userModel->findByUsernameOrEmail($username, $requiredRole);
+        }
+        if (!$user) {
+            $user = $this->userModel->findByUsernameOrEmail($username);
+        }
 
         if (!$user || !password_verify($password, $user['password'])) {
             http_response_code(401);
             echo json_encode([
                 'status' => 'error',
-                'message' => 'Invalid username/email or password.'
+                'message' => 'Invalid email or password.'
             ]);
             return;
         }
@@ -81,7 +90,10 @@ class AuthController
             'lname' => $user['lname'],
             'email' => $user['email'],
             'username' => $user['username'],
-            'role' => $user['role']
+            'role' => $user['role'],
+            'assigned_sector' => $user['assigned_sector'] ?? ($user['meta_data']['assigned_sector'] ?? ($user['department'] ?? '')),
+            'badge_id' => $user['badge_id'] ?? ($user['meta_data']['badge_id'] ?? ''),
+            'phone' => $user['phone'] ?? ($user['meta_data']['phone'] ?? '')
         ];
 
         $_SESSION['user'] = $userData;
@@ -96,6 +108,105 @@ class AuthController
             'user' => $userData,
             'redirect' => $redirectUrl
         ]);
+    }
+
+    /**
+     * Handle Visitor Account Registration
+     */
+    public function registerVisitor()
+    {
+        // Receive request data (JSON or Form POST)
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (!$input) {
+            $input = $_POST;
+        }
+
+        $fname = trim($input['fname'] ?? $input['firstName'] ?? $input['first_name'] ?? '');
+        $lname = trim($input['lname'] ?? $input['lastName'] ?? $input['last_name'] ?? '');
+        $email = strtolower(trim($input['email'] ?? ''));
+        $password = trim($input['password'] ?? '');
+        $confirmPassword = trim($input['confirm_password'] ?? $input['confirmPassword'] ?? '');
+
+        // Validation
+        if (empty($fname) || empty($email) || empty($password)) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'First name, email address, and password are required.'
+            ]);
+            return;
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Please provide a valid email address.'
+            ]);
+            return;
+        }
+
+        if (strlen($password) < 8) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Password must contain at least 8 characters.'
+            ]);
+            return;
+        }
+
+        if (!empty($confirmPassword) && $password !== $confirmPassword) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Passwords do not match.'
+            ]);
+            return;
+        }
+
+        // Check if email already registered across any portal account
+        if ($this->userModel->emailExists($email)) {
+            http_response_code(409);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'An account with this email address already exists. Please log in instead.'
+            ]);
+            return;
+        }
+
+        // Hash password securely
+        $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
+        $username = $email;
+
+        $extraData = [
+            'status' => 'Active'
+        ];
+
+        $userId = $this->userModel->create(
+            $fname,
+            $lname,
+            $email,
+            $username,
+            $hashedPassword,
+            'Visitor',
+            'Active',
+            $extraData
+        );
+
+        if ($userId) {
+            http_response_code(201);
+            echo json_encode([
+                'status' => 'success',
+                'message' => 'Visitor account created successfully. You can now log in.',
+                'user_id' => $userId
+            ]);
+        } else {
+            http_response_code(500);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Failed to create visitor account due to a database error. Please try again.'
+            ]);
+        }
     }
 
     /**
@@ -209,6 +320,404 @@ class AuthController
 
             default:
                 return '/Uniguard/FrontEnd/Member 2/UniversityManagement/dashboard/dashboard.html';
+        }
+    }
+
+    /**
+     * Helper to obtain DB connection and ensure password_resets table has OTP support
+     */
+    private function getDbConnection()
+    {
+        $connProperty = new ReflectionProperty($this->userModel, 'conn');
+        $connProperty->setAccessible(true);
+        $conn = $connProperty->getValue($this->userModel);
+        $this->ensurePasswordResetsTable($conn);
+        return $conn;
+    }
+
+    private function ensurePasswordResetsTable($conn)
+    {
+        $conn->exec("CREATE TABLE IF NOT EXISTS `password_resets` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `user_id` int(11) NOT NULL,
+            `role` varchar(50) NOT NULL,
+            `email` varchar(150) NOT NULL,
+            `otp_code` varchar(6) DEFAULT NULL,
+            `token` varchar(64) DEFAULT NULL,
+            `expires_at` datetime NOT NULL,
+            `is_verified` tinyint(1) NOT NULL DEFAULT 0,
+            `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_email` (`email`),
+            KEY `idx_otp` (`otp_code`),
+            KEY `idx_token` (`token`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        try {
+            $cols = $conn->query("DESCRIBE password_resets")->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('otp_code', $cols)) {
+                $conn->exec("ALTER TABLE password_resets ADD COLUMN otp_code VARCHAR(6) DEFAULT NULL AFTER email");
+            }
+            if (!in_array('is_verified', $cols)) {
+                $conn->exec("ALTER TABLE password_resets ADD COLUMN is_verified TINYINT(1) NOT NULL DEFAULT 0 AFTER token");
+            }
+        } catch (Exception $e) {
+            // Ignore if already altered
+        }
+    }
+
+    /**
+     * Request Password Reset:
+     * Verifies NIC, Username, and Email match.
+     * Generates a 6-digit OTP code and dispatches it via email with password criteria.
+     * If mismatch: prompts user to contact support agent with link.
+     */
+    public function forgotPassword()
+    {
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (!$input) {
+            $input = $_POST;
+        }
+
+        $nic = trim($input['nic'] ?? '');
+        $email = trim($input['email'] ?? $input['username'] ?? '');
+        $channel = strtolower(trim($input['channel'] ?? 'both'));
+        if (!in_array($channel, ['both', 'email', 'sms'], true)) {
+            $channel = 'both';
+        }
+
+        if (empty($nic) || empty($email)) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'matched' => false,
+                'message' => 'NIC and Email Address are both required.',
+                'support_email' => 'support@uniguard.lk'
+            ]);
+            return;
+        }
+
+        $user = $this->userModel->findByNicAndEmail($nic, $email);
+
+        if (!$user) {
+            http_response_code(404);
+            echo json_encode([
+                'status' => 'error',
+                'matched' => false,
+                'message' => 'The provided NIC and Email Address do not match our records. Please contact support via email at support@uniguard.lk.',
+                'support_email' => 'support@uniguard.lk'
+            ]);
+            return;
+        }
+
+        // Account is matched! Create a 6-digit OTP and reset token
+        try {
+            $otpCode = str_pad((string)random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+            $token = bin2hex(random_bytes(32));
+
+            $conn = $this->getDbConnection();
+
+            // Clean up old tokens for this email
+            $delStmt = $conn->prepare("DELETE FROM password_resets WHERE email = :email");
+            $delStmt->execute([':email' => $user['email']]);
+
+            $insStmt = $conn->prepare("INSERT INTO password_resets (user_id, role, email, otp_code, token, expires_at, is_verified) VALUES (:uid, :role, :email, :otp, :token, DATE_ADD(NOW(), INTERVAL 10 MINUTE), 0)");
+            $insStmt->execute([
+                ':uid' => (int)$user['id'],
+                ':role' => $user['role'],
+                ':email' => $user['email'],
+                ':otp' => $otpCode,
+                ':token' => $token
+            ]);
+
+            // Construct Direct Reset Link as fallback/convenience
+            $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? "https://" : "http://";
+            $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+            $resetLink = "{$protocol}{$host}/Uniguard/FrontEnd/resetPassword.html?token={$token}";
+
+            // Password Updating Criteria
+            $criteria = [
+                "Minimum 8 characters in length",
+                "Contains at least one uppercase letter (A-Z)",
+                "Contains at least one lowercase letter (a-z)",
+                "Contains at least one number (0-9)",
+                "Contains at least one special character (!@#$%^&*)"
+            ];
+
+            // Send 6-digit OTP via CommunicationService (Real SMTP Email + Real SMS or Sandbox Log)
+            $name = trim(($user['fname'] ?? '') . ' ' . ($user['lname'] ?? ''));
+            if (empty($name)) {
+                $name = $user['username'];
+            }
+            $userPhone = trim((string)($user['phone'] ?? $user['contact_phone'] ?? $user['mobile'] ?? ''));
+
+            $comm = new CommunicationService($conn);
+            $delivery = $comm->sendOtp($user['email'], $userPhone, $name, $otpCode, $channel);
+
+            $maskedEmail = $comm->maskEmail($user['email']);
+            $maskedPhone = $userPhone !== '' ? $comm->maskPhone($userPhone) : '';
+
+            $sentViaParts = [];
+            if (!empty($delivery['email']['ok'])) $sentViaParts[] = "Email ({$maskedEmail})";
+            if (!empty($delivery['sms']['ok']))   $sentViaParts[] = "SMS ({$maskedPhone})";
+            $sentViaText = !empty($sentViaParts) ? implode(' and ', $sentViaParts) : $maskedEmail;
+
+            // Include local dev OTP helper only when running in sandbox mode (no live SMTP/SMS delivery)
+            $isLiveDelivery = (($delivery['email']['status'] ?? '') === 'sent') || (($delivery['sms']['status'] ?? '') === 'sent');
+
+            $resp = [
+                'status'       => 'success',
+                'matched'      => true,
+                'message'      => "Verification successful! A 6-digit OTP code has been dispatched via {$sentViaText}.",
+                'email_masked' => $maskedEmail,
+                'phone_masked' => $maskedPhone,
+                'channel'      => $channel,
+                'delivery'     => $delivery,
+                'email'        => $user['email'],
+                'user'         => [
+                    'username' => $user['username'],
+                    'email'    => $user['email'],
+                    'role'     => $user['role'],
+                    'name'     => $name
+                ],
+                'criteria'     => $criteria,
+                'reset_link'   => $resetLink
+            ];
+            if (!$isLiveDelivery) {
+                $resp['dev_otp'] = $otpCode;
+            }
+
+            http_response_code(200);
+            echo json_encode($resp);
+        } catch (Exception $e) {
+            http_response_code(500);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Server error while generating OTP: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Verify 6-digit OTP code sent to user email
+     */
+    public function verifyOtp()
+    {
+        $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+        $email = strtolower(trim($input['email'] ?? ''));
+        $otp = trim($input['otp'] ?? '');
+
+        if (empty($email) || empty($otp)) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'Email and 6-digit OTP code are required.']);
+            return;
+        }
+
+        try {
+            $conn = $this->getDbConnection();
+            $stmt = $conn->prepare("SELECT * FROM password_resets WHERE LOWER(TRIM(email)) = :email AND otp_code = :otp AND expires_at > NOW() AND is_verified = 0 ORDER BY id DESC LIMIT 1");
+            $stmt->execute([
+                ':email' => $email,
+                ':otp' => $otp
+            ]);
+            $record = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$record) {
+                http_response_code(400);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Invalid or expired OTP code. Please double-check the code from your email or request a new one.'
+                ]);
+                return;
+            }
+
+            // Mark OTP as verified and grant a 15-minute window to set new password
+            $upd = $conn->prepare("UPDATE password_resets SET is_verified = 1, expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = :id");
+            $upd->execute([':id' => $record['id']]);
+
+            http_response_code(200);
+            echo json_encode([
+                'status' => 'success',
+                'message' => 'OTP verified successfully. You may now set your new password.',
+                'token' => $record['token'],
+                'email' => $record['email'],
+                'role' => $record['role']
+            ]);
+        } catch (Exception $e) {
+            http_response_code(500);
+            echo json_encode(['status' => 'error', 'message' => 'Server error while verifying OTP: ' . $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Resend a fresh 6-digit OTP code to the registered email
+     */
+    public function resendOtp()
+    {
+        $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+        $email = strtolower(trim($input['email'] ?? ''));
+
+        if (empty($email)) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'Email address is required.']);
+            return;
+        }
+
+        try {
+            $conn = $this->getDbConnection();
+            $stmt = $conn->prepare("SELECT * FROM password_resets WHERE LOWER(TRIM(email)) = :email ORDER BY id DESC LIMIT 1");
+            $stmt->execute([':email' => $email]);
+            $record = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$record) {
+                http_response_code(404);
+                echo json_encode(['status' => 'error', 'message' => 'No active password reset session found for this email.']);
+                return;
+            }
+
+            $newOtp = str_pad((string)random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+            $upd = $conn->prepare("UPDATE password_resets SET otp_code = :otp, expires_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE), is_verified = 0 WHERE id = :id");
+            $upd->execute([':otp' => $newOtp, ':id' => $record['id']]);
+
+            // Resolve user's phone number for SMS OTP resend
+            $phone = '';
+            $name  = 'UniGuard User';
+            $table = $this->userModel->getTableForRole($record['role'] ?? '');
+            try {
+                $uStmt = $conn->prepare("SELECT * FROM `{$table}` WHERE id = ? LIMIT 1");
+                $uStmt->execute([(int)$record['user_id']]);
+                $uRow = $uStmt->fetch(PDO::FETCH_ASSOC);
+                if ($uRow) {
+                    $phone = trim((string)($uRow['phone'] ?? $uRow['contact_phone'] ?? $uRow['mobile'] ?? ''));
+                    $name  = trim(($uRow['fname'] ?? '') . ' ' . ($uRow['lname'] ?? '')) ?: ($uRow['username'] ?? $name);
+                }
+            } catch (Exception $e) {}
+
+            $channel = strtolower(trim($input['channel'] ?? 'both'));
+            $comm = new CommunicationService($conn);
+            $delivery = $comm->sendOtp($record['email'], $phone, $name, $newOtp, $channel);
+            $isLiveDelivery = (($delivery['email']['status'] ?? '') === 'sent') || (($delivery['sms']['status'] ?? '') === 'sent');
+
+            $resp = [
+                'status'   => 'success',
+                'message'  => 'A fresh 6-digit OTP code has been dispatched.',
+                'delivery' => $delivery
+            ];
+            if (!$isLiveDelivery) {
+                $resp['dev_otp'] = $newOtp;
+            }
+
+            http_response_code(200);
+            echo json_encode($resp);
+        } catch (Exception $e) {
+            http_response_code(500);
+            echo json_encode(['status' => 'error', 'message' => 'Server error while resending OTP: ' . $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Verify Reset Token validity
+     */
+    public function verifyResetToken()
+    {
+        $input = json_decode(file_get_contents('php://input'), true) ?? $_GET;
+        $token = trim($input['token'] ?? '');
+
+        if (empty($token)) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'Token is required.']);
+            return;
+        }
+
+        $connProperty = new ReflectionProperty($this->userModel, 'conn');
+        $connProperty->setAccessible(true);
+        $conn = $connProperty->getValue($this->userModel);
+
+        $stmt = $conn->prepare("SELECT * FROM password_resets WHERE token = :token AND expires_at > NOW() LIMIT 1");
+        $stmt->execute([':token' => $token]);
+        $record = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$record) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'This password reset link is invalid or has expired. Please submit a new request.'
+            ]);
+            return;
+        }
+
+        http_response_code(200);
+        echo json_encode([
+            'status' => 'success',
+            'email' => $record['email'],
+            'role' => $record['role']
+        ]);
+    }
+
+    /**
+     * Reset Password using valid token
+     */
+    public function resetPassword()
+    {
+        $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+        $token = trim($input['token'] ?? '');
+        $newPassword = $input['new_password'] ?? '';
+        $confirmPassword = $input['confirm_password'] ?? '';
+
+        if (empty($token) || empty($newPassword)) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'Token and new password are required.']);
+            return;
+        }
+
+        if ($newPassword !== $confirmPassword) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'Passwords do not match.']);
+            return;
+        }
+
+        if (strlen($newPassword) < 8) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'Password must contain at least 8 characters.']);
+            return;
+        }
+
+        if (!preg_match('/[A-Z]/', $newPassword) || !preg_match('/[a-z]/', $newPassword) || !preg_match('/[0-9]/', $newPassword)) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'Password must include uppercase, lowercase, and numeric characters.']);
+            return;
+        }
+
+        $conn = $this->getDbConnection();
+
+        $stmt = $conn->prepare("SELECT * FROM password_resets WHERE token = :token AND expires_at > NOW() LIMIT 1");
+        $stmt->execute([':token' => $token]);
+        $record = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$record) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'Reset link has expired or is invalid.']);
+            return;
+        }
+
+        $updated = $this->userModel->updatePassword($record['user_id'], $record['role'], $newPassword);
+
+        if ($updated) {
+            // Delete used token
+            $del = $conn->prepare("DELETE FROM password_resets WHERE token = :token");
+            $del->execute([':token' => $token]);
+
+            $loginRedirect = $this->getRedirectUrlForRole($record['role']);
+
+            http_response_code(200);
+            echo json_encode([
+                'status' => 'success',
+                'message' => 'Password has been updated successfully. You can now login with your new password.',
+                'redirect' => $loginRedirect
+            ]);
+        } else {
+            http_response_code(500);
+            echo json_encode(['status' => 'error', 'message' => 'Failed to update password. Please try again.']);
         }
     }
 

@@ -37,7 +37,7 @@
       </div>
 
       <div class="sidebar-footer">
-        <button class="btn-logout" onclick="window.location.href='../loginPage.html'"><i class="fa-solid fa-power-off"></i> LOGOUT</button>
+        <button class="btn-logout" onclick="if(window.Auth){Auth.logout();}else{window.location.href='../loginPage.html';}"><i class="fa-solid fa-power-off"></i> LOGOUT</button>
       </div>
     </aside>
 
@@ -48,8 +48,8 @@
         <div class="welcome-greet">
           <div class="welcome-icon"><i class="fa-solid fa-sun"></i></div>
           <div class="welcome-text">
-            <span class="welcome-hi">Good morning,</span>
-            <span class="welcome-name">T.W</span>
+            <span class="welcome-hi">Good day,</span>
+            <span class="welcome-name" id="topbar-welcome-name">Student</span>
           </div>
         </div>
 
@@ -61,14 +61,14 @@
 
           <div class="notification-icon">
             <i class="fa-regular fa-bell"></i>
-            <span class="badge">2</span>
+            <span class="badge" style="display:none;">0</span>
           </div>
 
           <a href="../myprofile.html" class="user-profile-link">
           <div class="user-profile">
-            <img src="https://i.pravatar.cc/100?img=32" alt="Profile Avatar" class="avatar">
+            <img src="../../images/default-avatar.png" alt="Profile Avatar" class="avatar" id="topbar-avatar" onerror="this.src='https://ui-avatars.com/api/?name=Student&background=2563eb&color=fff'">
             <div class="user-info">
-              <span class="user-name">T.W Abeysekera</span>
+              <span class="user-name" id="topbar-user-name">Loading...</span>
               <span class="user-role">STUDENT</span>
             </div>
           </div>
@@ -82,7 +82,7 @@
         <section class="banner-card">
           <div class="blue-accent"></div>
           <div class="banner-body">
-            <h1>Welcome back, Thilina!</h1>
+            <h1 id="banner-welcome-text">Welcome back!</h1>
           </div>
         </section>
 
@@ -90,15 +90,15 @@
         <section class="stats-grid">
           <div class="stat-card">
             <span class="stat-label">ACTIVE VEHICLE PASS</span>
-            <div class="stat-value"><span class="stat-num green" id="pass-status">1</span> <span class="stat-text">Valid</span></div>
+            <div class="stat-value"><span class="stat-num green" id="pass-status">0</span> <span class="stat-text" id="pass-status-label">Valid</span></div>
           </div>
           <div class="stat-card">
             <span class="stat-label">LOST &amp; FOUND REPORTS</span>
-            <div class="stat-value"><span class="stat-num blue" id="reports-count">2</span> <span class="stat-text">Submitted</span></div>
+            <div class="stat-value"><span class="stat-num blue" id="reports-count">0</span> <span class="stat-text">Submitted</span></div>
           </div>
           <div class="stat-card">
             <span class="stat-label">NOTIFICATIONS</span>
-            <div class="stat-value"><span class="stat-num orange" id="notif-count">2</span> <span class="stat-text">Unread</span></div>
+            <div class="stat-value"><span class="stat-num orange" id="notif-count">0</span> <span class="stat-text">Unread</span></div>
           </div>
         </section>
 
@@ -107,19 +107,19 @@
           <div class="id-card">
             <div class="id-card-top">
               <h4>UniGuard Digital ID</h4>
-              <img src="https://i.pravatar.cc/100?img=32" class="id-card-photo" alt="">
+              <img src="../../images/default-avatar.png" class="id-card-photo" id="id-card-photo" alt="Digital ID Photo" onerror="this.src='https://ui-avatars.com/api/?name=Student&background=2563eb&color=fff'">
             </div>
             <div>
-              <div class="id-card-name">T.W Abeysekera</div>
-              <div class="id-card-sub">Faculty of Science &middot; UCSC Sector</div>
+              <div class="id-card-name" id="id-card-name">Student Name</div>
+              <div class="id-card-sub" id="id-card-sub">Undergraduate Student</div>
             </div>
             <div class="id-card-meta">
-              <div><span>Student ID</span>24020036</div>
-              <div><span>Reg. No.</span>2024/CS/036</div>
-              <div><span>Status</span>Active</div>
+              <div><span>Student ID</span><strong id="id-card-student-id">--</strong></div>
+              <div><span>Reg. No.</span><strong id="id-card-reg-no">--</strong></div>
+              <div><span>Status</span><strong id="id-card-status">Active</strong></div>
             </div>
             <div class="barcode-strip" id="barcode-strip"></div>
-            <div class="barcode-id-text">24020036</div>
+            <div class="barcode-id-text" id="barcode-id-text">--</div>
           </div>
 
           <div class="quick-actions-container">
@@ -153,6 +153,7 @@
 
   </div>
 
+  <script src="../../../auth.js"></script>
   <script src="student-dashboard.js"></script>
   <script src="../../shared/notif-widget.js"></script>
 <script>

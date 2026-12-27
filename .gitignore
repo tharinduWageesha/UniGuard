@@ -1,0 +1,6 @@
+# Temporary & local environment files
+cookie.txt
+.DS_Store
+Thumbs.db
+*.log
+BackEnd/backups/*.sql

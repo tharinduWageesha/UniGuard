@@ -258,7 +258,7 @@
             </div>
             <div class="table-search">
               <i class="fa-solid fa-magnifying-glass"></i>
-              <input type="text" id="user-search-input" onkeyup="filterByUsername()" placeholder="Search any user by username (email)...">
+              <input type="text" id="user-search-input" onkeyup="filterByUsername()" placeholder="Search any user by email or name...">
             </div>
           </div>
 
@@ -267,7 +267,7 @@
               <thead>
                 <tr>
                   <th>User Details</th>
-                  <th>Username / Email</th>
+                  <th>Email Address</th>
                   <th>Role</th>
                   <th>Status</th>
                   <th class="text-right">Actions</th>
@@ -318,18 +318,23 @@
 
         <div class="form-group">
           <label>Full Name</label>
-          <input type="text" id="user-name" placeholder="e.g., W.A.A.L Weerasooriya" required>
+          <input type="text" id="user-name" placeholder="e.g., Amasha Weerasooriya" required>
         </div>
 
         <div class="form-row">
-          <div class="form-group">
-            <label>Username / Email</label>
+          <div class="form-group" style="flex: 1;">
+            <label>Email Address</label>
             <input type="email" id="user-email" placeholder="user@uniguard.lk" required>
           </div>
-          <div class="form-group">
-            <label>Password</label>
-            <input type="password" id="user-password" placeholder="Account Password" required>
+          <div class="form-group" id="user-password-group" style="display: none; flex: 1;">
+            <label>Reset Password (Optional)</label>
+            <input type="password" id="user-password" placeholder="Leave blank to keep existing password">
           </div>
+        </div>
+
+        <div id="default-password-notice" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;">
+          <i class="fa-solid fa-key" style="color: #2563eb; font-size: 14px;"></i>
+          <span>Default password <strong>1234uniguard</strong> will be assigned automatically. The user can edit their password later.</span>
         </div>
 
         <div class="form-row">

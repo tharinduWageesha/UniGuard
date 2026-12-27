@@ -30,15 +30,23 @@ document.addEventListener("DOMContentLoaded", () => {
 ===================================================== */
 async function checkOicAuthentication() {
     try {
+        const cached = sessionStorage.getItem("uniguard_user");
+        if (cached) {
+            try {
+                const u = JSON.parse(cached);
+                oicAssignedSector = u.assigned_sector || (u.meta_data ? u.meta_data.assigned_sector : '') || '';
+            } catch (err) {}
+        }
+
         const response = await fetch('/Uniguard/BackEnd/index.php?action=check_auth');
         const data = await response.json();
 
         if (response.ok && data.authenticated) {
             const user = data.user;
-            const oicName = `${user.fname || ''} ${user.lname || ''}`.trim() || user.username || 'OIC Officer';
+            const oicName = `${user.fname || ''} ${user.lname || ''}`.trim() || user.username || 'Officer in Charge';
 
             // Extract assigned sector for OIC
-            oicAssignedSector = user.assigned_sector || (user.meta_data ? user.meta_data.assigned_sector : '') || '';
+            oicAssignedSector = user.assigned_sector || (user.meta_data ? user.meta_data.assigned_sector : '') || oicAssignedSector;
 
             const welcomeName = document.querySelector(".welcome-name");
             const userName = document.querySelector(".user-name");
@@ -52,32 +60,21 @@ async function checkOicAuthentication() {
                     : 'OFFICER IN CHARGE';
             }
 
-            // Update Page Banner Header to show Sector
-            const bannerHeader = document.querySelector(".banner-body h1");
-            const bannerDesc = document.querySelector(".section-desc") || document.querySelector(".banner-body p");
-
-            if (bannerHeader && oicAssignedSector) {
-                bannerHeader.innerHTML = `Task Assignment & Directives <span style="font-size: 0.85rem; font-weight: 600; background: #0088ff; color: white; padding: 4px 12px; border-radius: 20px; margin-left: 10px; display: inline-flex; align-items: center; gap: 6px;"><i class="fa-solid fa-building-shield"></i> Sector: ${escapeHTML(oicAssignedSector)}</span>`;
+            // Update Clean Sector Header & Chip
+            const sectorSub = document.getElementById("oicSectorSub");
+            const sectorChipText = document.getElementById("oicSectorChipText");
+            if (sectorSub && oicAssignedSector) {
+                sectorSub.textContent = `Dispatch and track shift duties for JSO officers in ${oicAssignedSector}.`;
+            }
+            if (sectorChipText && oicAssignedSector) {
+                sectorChipText.textContent = oicAssignedSector;
             }
 
-            // Lock/pre-select target sector in task form to OIC's assigned sector
+            // Lock target sector in task form to OIC's assigned sector
             const sectorSelect = document.getElementById("sectorSelect");
             if (sectorSelect && oicAssignedSector) {
-                let matched = false;
-                for (let opt of sectorSelect.options) {
-                    if (opt.value.toLowerCase().includes(oicAssignedSector.toLowerCase()) || oicAssignedSector.toLowerCase().includes(opt.value.toLowerCase())) {
-                        opt.selected = true;
-                        matched = true;
-                        break;
-                    }
-                }
-                if (!matched) {
-                    const newOpt = document.createElement("option");
-                    newOpt.value = oicAssignedSector;
-                    newOpt.textContent = oicAssignedSector;
-                    newOpt.selected = true;
-                    sectorSelect.appendChild(newOpt);
-                }
+                sectorSelect.value = oicAssignedSector;
+                sectorSelect.defaultValue = oicAssignedSector;
             }
 
             sessionStorage.setItem("uniguard_user", JSON.stringify(user));
@@ -301,6 +298,15 @@ function setupFormSubmission() {
     const assignForm = document.getElementById("assignTaskForm");
     if (!assignForm) return;
 
+    assignForm.addEventListener("reset", () => {
+        setTimeout(() => {
+            const sectorSelect = document.getElementById("sectorSelect");
+            if (sectorSelect && oicAssignedSector) {
+                sectorSelect.value = oicAssignedSector;
+            }
+        }, 10);
+    });
+
     assignForm.addEventListener("submit", async (e) => {
         e.preventDefault();
 
@@ -351,12 +357,7 @@ function setupFormSubmission() {
                 if (oicAssignedSector) {
                     const sectorSelect = document.getElementById("sectorSelect");
                     if (sectorSelect) {
-                        for (let opt of sectorSelect.options) {
-                            if (opt.value.toLowerCase().includes(oicAssignedSector.toLowerCase()) || oicAssignedSector.toLowerCase().includes(opt.value.toLowerCase())) {
-                                opt.selected = true;
-                                break;
-                            }
-                        }
+                        sectorSelect.value = oicAssignedSector;
                     }
                 }
 

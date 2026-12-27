@@ -48,8 +48,8 @@
         <div class="welcome-greet">
           <div class="welcome-icon"><i class="fa-solid fa-sun"></i></div>
           <div class="welcome-text">
-            <span class="welcome-hi">Good morning,</span>
-            <span class="welcome-name">A.M.D</span>
+            <span class="welcome-hi">Good day,</span>
+            <span class="welcome-name" id="topbar-welcome-name">Staff</span>
           </div>
         </div>
 
@@ -61,14 +61,14 @@
 
           <div class="notification-icon">
             <i class="fa-regular fa-bell"></i>
-            <span class="badge">2</span>
+            <span class="badge" style="display:none;">0</span>
           </div>
 
           <a href="../myprofile.html" class="user-profile-link">
           <div class="user-profile">
-            <img src="https://i.pravatar.cc/100?img=45" alt="Profile Avatar" class="avatar">
+            <img src="../../images/default-avatar.png" alt="Profile Avatar" class="avatar" id="topbar-avatar" onerror="this.src='https://ui-avatars.com/api/?name=Staff&background=2563eb&color=fff'">
             <div class="user-info">
-              <span class="user-name">A.M.D Amna</span>
+              <span class="user-name" id="topbar-user-name">Loading...</span>
               <span class="user-role">STAFF</span>
             </div>
           </div>
@@ -124,7 +124,17 @@
           </div>
         </div>
 
-        <p class="emergency-note"><i class="fa-solid fa-circle-info"></i> You can also walk in to the security office at the Main Gate for anything non-urgent.</p>
+        <!-- ON-DUTY CAMPUS SECURITY OFFICERS (LIVE FROM DATABASE) -->
+        <div style="margin-top: 1.5rem;">
+          <h3 style="font-size: 0.95rem; font-weight: 800; color: #0f172a; margin-bottom: 0.85rem; display:flex; align-items:center; gap:0.5rem;">
+            <i class="fa-solid fa-user-shield" style="color:#2563eb;"></i> On-Duty Security Officers (CSO &amp; Sector OICs)
+          </h3>
+          <div class="quickdial-grid" id="live-officers-grid">
+            <p style="color:#94a3b8; font-size:0.85rem;">Loading live campus officer directory...</p>
+          </div>
+        </div>
+
+        <p class="emergency-note"><i class="fa-solid fa-circle-info"></i> You can also walk in to the Marshal Office / Security Desk at the Main Gate for anything non-urgent.</p>
 
       </div>
 
@@ -138,6 +148,7 @@
 
   </div>
 
+  <script src="../../../auth.js"></script>
   <script src="reportIncident.js"></script>
   <script src="../../shared/notif-widget.js"></script>
 <script>

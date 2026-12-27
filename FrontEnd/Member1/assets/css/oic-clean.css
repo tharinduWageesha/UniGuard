@@ -1,0 +1,426 @@
+/* =========================================================
+   UniGuard OIC Minimalist UX System (.oc-*)
+   Strictly scoped so sidebar, topbar, profile pill & chat
+   styles stay 100% untouched.
+   ========================================================= */
+
+.oc-wrap {
+  max-width: 1120px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Clean Page Header */
+.oc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.oc-header h1 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+  line-height: 1.25;
+}
+
+.oc-sub {
+  font-size: 0.83rem;
+  color: #64748b;
+  margin: 3px 0 0;
+}
+
+.oc-sector-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+/* Compact Horizontal KPI Strip (Miller's Law) */
+.oc-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.oc-kpi {
+  padding: 14px 20px;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.oc-kpi:last-child {
+  border-right: none;
+}
+
+.oc-kpi-val {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1;
+}
+
+.oc-kpi-lbl {
+  font-size: 0.8rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* Flat Surface Card */
+.oc-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.oc-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  flex-wrap: wrap;
+}
+
+.oc-card-head h2 {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+
+.oc-card-sub {
+  font-size: 0.75rem;
+  color: #64748b;
+  display: block;
+  margin-top: 2px;
+}
+
+.oc-card-body {
+  padding: 18px 20px;
+}
+
+/* Clean Compact Form Grids (Law of Proximity) */
+.oc-form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.oc-form-grid-2 {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.oc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.oc-field label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.oc-field input,
+.oc-field select,
+.oc-field textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.84rem;
+  color: #0f172a;
+  background: #ffffff;
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.oc-field input:focus,
+.oc-field select:focus,
+.oc-field textarea:focus {
+  border-color: #1e40af;
+  box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.1);
+}
+
+.oc-field input[readonly] {
+  background: #f8fafc;
+  color: #475569;
+  cursor: not-allowed;
+}
+
+.oc-form-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+  flex-wrap: wrap;
+}
+
+.oc-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Buttons (Fitts's Law) */
+.oc-btn-primary,
+.oc-btn-ghost {
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.oc-btn-primary {
+  background: #1e40af;
+  color: #ffffff;
+  border: 1px solid #1e40af;
+}
+
+.oc-btn-primary:hover {
+  background: #1d4ed8;
+}
+
+.oc-btn-ghost {
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.oc-btn-ghost:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+/* Clean Search & Filter Controls */
+.oc-search-box {
+  display: flex;
+  align-items: center;
+  width: 280px;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  gap: 7px;
+}
+
+.oc-search-box:focus-within {
+  border-color: #1e40af;
+}
+
+.oc-search-box i,
+.oc-search-box svg {
+  width: 14px;
+  height: 14px;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.oc-search-input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.8rem;
+  color: #0f172a;
+  width: 100%;
+}
+
+.oc-select-sm {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 0.8rem;
+  color: #0f172a;
+  outline: none;
+  cursor: pointer;
+}
+
+/* Underline Tabs (Hick's Law: Single Active Workspace) */
+.oc-tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+  flex-wrap: wrap;
+}
+
+.oc-tabs {
+  display: flex;
+  gap: 20px;
+}
+
+.oc-tab-btn {
+  border: none;
+  background: transparent;
+  padding: 13px 2px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.oc-tab-btn:hover {
+  color: #0f172a;
+}
+
+.oc-tab-btn.active {
+  color: #1e40af;
+  border-bottom-color: #1e40af;
+}
+
+.oc-tab-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.oc-tab-btn.active .oc-tab-count {
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+/* Clean Flat Table */
+.oc-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.oc-table th {
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.oc-table td {
+  padding: 12px 16px;
+  font-size: 0.83rem;
+  color: #334155;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.oc-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.oc-table tbody tr:hover {
+  background: #fafafa;
+}
+
+/* Clean Flat Modal Refinements */
+.oc-modal .modal-box {
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+}
+
+.oc-modal .modal-header {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 14px 20px;
+}
+
+.oc-modal .modal-header h3 {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.oc-modal .modal-footer {
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  padding: 12px 20px;
+}
+
+.oc-modal-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.oc-meta-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 14px;
+}
+
+@media (max-width: 900px) {
+  .oc-form-grid-3,
+  .oc-form-grid-2,
+  .oc-kpi-strip {
+    grid-template-columns: 1fr;
+  }
+  .oc-kpi {
+    border-right: none;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .oc-kpi:last-child {
+    border-bottom: none;
+  }
+  .oc-meta-box {
+    grid-template-columns: 1fr;
+  }
+}

@@ -428,6 +428,11 @@
 
             </a>
 
+            <!-- Security Reports -->
+            <a href="../reports/reports.html" class="nav-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h6M9 9h1"/></svg>
+                <span>Security Reports</span>
+            </a>
 
         </nav>
 
@@ -756,7 +761,7 @@
                 placeholder="Search staff by NIC number">
         </div>
 
-        <button type="button" class="staff-nic-search-btn">
+        <button type="button" class="staff-nic-search-btn" id="staffSearchBtn">
             Search Staff
         </button>
     </div>
@@ -783,7 +788,21 @@
             
         </div>
 
-        <div class="bulk-import-wrapper">
+        <div class="bulk-import-wrapper" style="display: flex; gap: 8px; align-items: center;">
+
+            <button
+                type="button"
+                class="btn btn-outline-secondary download-template-btn"
+                id="downloadTemplateBtn"
+                title="Download CSV template sheet for staff bulk import"
+                style="display: inline-flex; align-items: center; gap: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; padding: 7px 13px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                Download CSV Template
+            </button>
 
             <button
                 type="button"
@@ -903,7 +922,7 @@
 
                                 <label for="nic">
 
-                                    NIC / Passport Number
+                                    NIC
 
                                     <span>*</span>
 
@@ -913,11 +932,11 @@
                                     type="text"
                                     id="nic"
                                     name="nic"
-                                    placeholder="Enter NIC or Passport Number"
+                                    placeholder="Enter NIC"
                                     required>
 
                                 <small class="field-error">
-                                    NIC or Passport Number is required.
+                                    NIC is required.
                                 </small>
 
                             </div>
@@ -1227,6 +1246,10 @@
 
                                     <option value="">
                                         Select faculty
+                                    </option>
+
+                                    <option value="UCSC">
+                                        UCSC (University of Colombo School of Computing)
                                     </option>
 
                                     <option value="Computing">
@@ -1747,7 +1770,7 @@
 <script src="../../shared/base.js"></script>
 
 <!-- Staff Registration JavaScript -->
-<script src="staffRegistration.js"></script>
+<script src="staffRegistration.js?v=2.2"></script>
 
 
 <script>

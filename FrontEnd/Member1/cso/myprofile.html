@@ -752,66 +752,86 @@
   flex-wrap: wrap !important;
 }
 
-.officer-status-picker {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  background: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
-  border-radius: 20px !important;
-  padding: 3px 10px !important;
-  margin-left: 6px !important;
-  font-size: 0.78rem !important;
-  font-weight: 600 !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important;
-  transition: all 0.2s ease !important;
-  cursor: pointer !important;
+/* PROFILE TABS & CHANGE PASSWORD (MATCHING OIC MODULE) */
+.profile-tabs {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 1.25rem;
 }
 
-.officer-status-picker:hover {
-  border-color: #0088ff !important;
-  box-shadow: 0 2px 5px rgba(0, 136, 255, 0.15) !important;
+.profile-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0.65rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  transition: all 0.2s ease;
+  margin-bottom: -1px;
 }
 
-.status-indicator-dot {
-  width: 9px !important;
-  height: 9px !important;
-  border-radius: 50% !important;
-  display: inline-block !important;
-  flex-shrink: 0 !important;
-  transition: background-color 0.25s ease, box-shadow 0.25s ease !important;
+.profile-tab:hover:not(.active) {
+  color: var(--text-dark);
 }
 
-.status-indicator-dot.active {
-  background-color: #10b981 !important;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important;
+.profile-tab.active {
+  color: var(--primary-blue);
+  border-bottom-color: var(--primary-blue);
 }
 
-.status-indicator-dot.leave {
-  background-color: #f59e0b !important;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25) !important;
+.tab-content {
+  display: none;
 }
 
-.status-select {
-  border: none !important;
-  background: transparent !important;
-  font-size: 0.78rem !important;
-  font-weight: 700 !important;
-  color: #1e293b !important;
-  cursor: pointer !important;
-  outline: none !important;
-  font-family: inherit !important;
-  padding-right: 2px !important;
+.tab-content.active {
+  display: block;
 }
 
-.status-select option {
-  font-weight: 600 !important;
-  color: #1e293b !important;
-  background: #ffffff !important;
+.pw-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pw-input-wrap .editable-input {
+  padding-right: 2.6rem;
+}
+
+.toggle-pw-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 4px;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toggle-pw-btn:hover {
+  color: var(--primary-blue);
+}
+
+.pw-hint {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin: -0.75rem 0 1.25rem;
 }
 
 </style>
   <link rel="stylesheet" href="../assets/css/common.css">
+  <link rel="stylesheet" href="cso-notifications.css">
 </head>
 
 <body>
@@ -867,36 +887,20 @@
             <span class="welcome-hi">Good morning,</span>
             <span class="welcome-name">Officer</span>
           </div>
-          <div class="officer-status-picker" data-status-picker>
-            <span class="status-indicator-dot active" data-status-dot></span>
-            <select class="status-select" data-status-select title="Change your active status">
-              <option value="On Active">On Active</option>
-              <option value="On Leave">On Leave</option>
-            </select>
-          </div>
         </div>
 
                 <div class="topbar-right">
                     <div class="time-display">
                         <span id="current-time" class="time-text">--:--:-- PM</span>
                         <span id="current-date" class="date-text">-- ---- ----</span>
-                        <script>
-                          (function tickClock() {
-                            function update() {
-                              var t = document.getElementById('current-time');
-                              var d = document.getElementById('current-date');
-                              if (t) t.textContent = new Date().toLocaleTimeString('en-US', { hour12: true });
-                              if (d) d.textContent = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase();
-                            }
-                            update();
-                            setInterval(update, 1000);
-                          })();
-                        </script>
+                        
                     </div>
 
-                    <div class="notification-icon">
-                        <i class="fa-regular fa-bell"></i>
-                        <span class="badge">3</span>
+                    <div class="notification-wrapper">
+                        <div class="notification-icon" id="notificationBtn">
+                            <i class="fa-regular fa-bell"></i>
+                            <span class="badge" id="notifBadge">0</span>
+                        </div>
                     </div>
 
                     <div class="user-profile">
@@ -934,70 +938,125 @@
 
                         <h2 id="cardDisplayName">CSO Officer</h2>
                         <div class="role-pill">Chief Security Officer (CSO)</div>
-                        <div class="officer-id">ID: CSO-1001</div>
+                        <div class="officer-id" id="cardOfficerId">ID: CSO-1001</div>
 
 
                     </div>
 
-                    <!-- RIGHT SIDE: EDITABLE FORM GRID -->
+                    <!-- RIGHT SIDE: TABS (OFFICIAL DETAILS & CHANGE PASSWORD) -->
                     <div class="card details-card">
-                        <div class="details-card-header">
-                            <h3>Official & Personal Identification</h3>
+                        <div class="profile-tabs">
+                            <button type="button" class="profile-tab active" data-tab="details" onclick="switchCsoTab('details')">
+                                <i class="fa-solid fa-address-card"></i> Official &amp; Personal Details
+                            </button>
+                            <button type="button" class="profile-tab" data-tab="security" onclick="switchCsoTab('security')">
+                                <i class="fa-solid fa-shield-halved"></i> Change Password
+                            </button>
                         </div>
 
-                        <form id="profileForm" onsubmit="handleSaveProfile(event)">
-                            <div class="details-grid">
-                                <div class="detail-field">
-                                    <label for="firstName">First Name</label>
-                                    <input type="text" id="firstName" class="editable-input" value="" placeholder="First Name" required>
-                                </div>
-                                <div class="detail-field">
-                                    <label for="lastName">Last Name</label>
-                                    <input type="text" id="lastName" class="editable-input" value="" placeholder="Last Name" required>
+                        <!-- TAB 1: OFFICIAL & PERSONAL DETAILS -->
+                        <div class="tab-content active" id="tab-details">
+                            <div id="profileAlert" style="display: none; padding: 12px 16px; border-radius: 8px; font-size: 13.5px; font-weight: 600; margin-bottom: 1.5rem; text-align: center;"></div>
+
+                            <form id="profileForm" onsubmit="handleSaveProfile(event)">
+                                <div class="details-grid">
+                                    <div class="detail-field">
+                                        <label for="firstName">First Name</label>
+                                        <input type="text" id="firstName" class="editable-input" value="" placeholder="First Name" required>
+                                    </div>
+                                    <div class="detail-field">
+                                        <label for="lastName">Last Name</label>
+                                        <input type="text" id="lastName" class="editable-input" value="" placeholder="Last Name" required>
+                                    </div>
+
+                                    <div class="detail-field">
+                                        <label for="serviceId">Officer Service ID</label>
+                                        <input type="text" id="serviceId" class="editable-input" value="CSO-1001" disabled>
+                                    </div>
+
+                                    <div class="detail-field">
+                                        <label for="email">Official Email</label>
+                                        <input type="email" id="email" class="editable-input"
+                                            value="" placeholder="e.g. officer@uniguard.cmb.ac.lk" required>
+                                    </div>
+
+                                    <div class="detail-field">
+                                        <label for="phone">Contact Phone Number</label>
+                                        <input type="tel" id="phone" class="editable-input" value="" placeholder="e.g. +94 71 234 5678"
+                                            required>
+                                    </div>
+
+                                    <div class="detail-field">
+                                        <label for="dateJoined">Date Joined System</label>
+                                        <input type="text" id="dateJoined" class="editable-input" value="--"
+                                            disabled>
+                                    </div>
+
+                                    <div class="detail-field">
+                                        <label for="nic">NIC</label>
+                                        <input type="text" id="nic" class="editable-input" value="--"
+                                            disabled>
+                                    </div>
                                 </div>
 
-                                <div class="detail-field">
-                                    <label for="serviceId">Officer Service ID</label>
-                                    <input type="text" id="serviceId" class="editable-input" value="CSO-1001" disabled>
+                                <div class="form-actions">
+                                    <button type="submit" class="btn-save" id="btnSaveProfile">
+                                        <i class="fa-solid fa-floppy-disk"></i> Save Profile Changes
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- TAB 2: CHANGE PASSWORD -->
+                        <div class="tab-content" id="tab-security">
+                            <p class="pw-hint" style="margin-top: 0;">Verify your current password before setting a new password (minimum 8 characters).</p>
+
+                            <div id="passwordAlert" style="display: none; padding: 12px 16px; border-radius: 8px; font-size: 13.5px; font-weight: 600; margin-bottom: 1.25rem; text-align: center;"></div>
+
+                            <form id="passwordForm" onsubmit="handleChangePassword(event)" autocomplete="off">
+                                <div class="details-grid">
+                                    <div class="detail-field" style="grid-column: 1 / -1;">
+                                        <label for="currentPassword">Current (Old) Password <span style="color:#ef4444;">*</span></label>
+                                        <div class="pw-input-wrap">
+                                            <input type="password" id="currentPassword" class="editable-input"
+                                                placeholder="Enter your current password" autocomplete="current-password" required>
+                                            <button type="button" class="toggle-pw-btn" onclick="togglePwVisibility('currentPassword', this)" aria-label="Show or hide current password">
+                                                <i class="fa-regular fa-eye"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="detail-field">
+                                        <label for="newPassword">New Password <span style="color:#ef4444;">*</span></label>
+                                        <div class="pw-input-wrap">
+                                            <input type="password" id="newPassword" class="editable-input"
+                                                placeholder="Minimum 8 characters" autocomplete="new-password" minlength="8" required>
+                                            <button type="button" class="toggle-pw-btn" onclick="togglePwVisibility('newPassword', this)" aria-label="Show or hide new password">
+                                                <i class="fa-regular fa-eye"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="detail-field">
+                                        <label for="confirmPassword">Confirm New Password <span style="color:#ef4444;">*</span></label>
+                                        <div class="pw-input-wrap">
+                                            <input type="password" id="confirmPassword" class="editable-input"
+                                                placeholder="Re-enter new password" autocomplete="new-password" minlength="8" required>
+                                            <button type="button" class="toggle-pw-btn" onclick="togglePwVisibility('confirmPassword', this)" aria-label="Show or hide confirm password">
+                                                <i class="fa-regular fa-eye"></i>
+                                            </button>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <div class="detail-field">
-                                    <label for="email">Official Email</label>
-                                    <input type="email" id="email" class="editable-input"
-                                        value="cso.susantha@uniguard.cmb.ac.lk" required>
+                                <div class="form-actions">
+                                    <button type="submit" class="btn-save" id="btnUpdatePassword">
+                                        <i class="fa-solid fa-key"></i> Verify &amp; Update Password
+                                    </button>
                                 </div>
+                            </form>
+                        </div>
 
-                                <div class="detail-field">
-                                    <label for="phone">Contact Phone Number</label>
-                                    <input type="tel" id="phone" class="editable-input" value="+94 71 458 9920"
-                                        required>
-                                </div>
-
-                                <div class="detail-field">
-                                    <label for="dateJoined">Date Joined System</label>
-                                    <input type="text" id="dateJoined" class="editable-input" value="01 March 2018"
-                                        disabled>
-                                </div>
-
-                                <div class="detail-field">
-                                    <label for="password">Password</label>
-                                    <input type="password" id="password" class="editable-input"
-                                        placeholder="Leave blank to keep current password">
-                                </div>
-
-                                <div class="detail-field">
-                                    <label for="nic">NIC</label>
-                                    <input type="text" id="nic" class="editable-input" value="2004342312"
-                                        disabled>
-                                </div>
-                            </div>
-
-                            <div class="form-actions">
-                                <button type="submit" class="btn-save">
-                                    <i class="fa-solid fa-floppy-disk"></i> Save Profile Changes
-                                </button>
-                            </div>
-                        </form>
                     </div>
 
                 </div>
@@ -1014,62 +1073,381 @@
 
     </div>
 
+    <script src="../../auth.js"></script>
     <script>
+        let selectedAvatarFile = null;
+        let currentCsoUser = null;
+
         document.addEventListener('DOMContentLoaded', () => {
             initializeClock();
+            loadProfileData();
         });
+
+        function switchCsoTab(tabName) {
+            document.querySelectorAll('.profile-tab').forEach((tab) => {
+                tab.classList.toggle('active', tab.dataset.tab === tabName);
+            });
+            document.querySelectorAll('.tab-content').forEach((panel) => {
+                panel.classList.toggle('active', panel.id === 'tab-' + tabName);
+            });
+        }
 
         /**
          * Live Clock & Date Updater
          */
         function initializeClock() {
-        updateGreeting();
-            const timeElem = document.getElementById('current-time');
-            const dateElem = document.getElementById('current-date');
+            if (typeof initLiveClock === 'function') {
+                initLiveClock();
+            }
+        }
 
-            function updateTime() {
-                const now = new Date();
-                if (timeElem) {
-                    timeElem.innerText = now.toLocaleTimeString('en-US', { hour12: true });
+        function showProfileAlert(type, message) {
+            const alertBox = document.getElementById('profileAlert');
+            if (!alertBox) return;
+            alertBox.style.display = 'block';
+            if (type === 'success') {
+                alertBox.style.background = '#ecfdf5';
+                alertBox.style.color = '#065f46';
+                alertBox.style.border = '1px solid #a7f3d0';
+                alertBox.innerHTML = '<i class="fa-solid fa-circle-check" style="margin-right: 6px;"></i> ' + message;
+            } else {
+                alertBox.style.background = '#fef2f2';
+                alertBox.style.color = '#991b1b';
+                alertBox.style.border = '1px solid #fecaca';
+                alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="margin-right: 6px;"></i> ' + message;
+            }
+        }
+
+        function hideProfileAlert() {
+            const alertBox = document.getElementById('profileAlert');
+            if (alertBox) alertBox.style.display = 'none';
+        }
+
+        /**
+         * Load real profile data directly from database
+         */
+        async function loadProfileData() {
+            try {
+                let url = '/Uniguard/BackEnd/index.php?action=get_profile&role=CSO';
+                let cached = null;
+                try {
+                    const raw = sessionStorage.getItem('uniguard_user') || localStorage.getItem('uniguard_user');
+                    if (raw) cached = JSON.parse(raw);
+                } catch (e) {}
+
+                if (cached && String(cached.role || '').toLowerCase().includes('cso')) {
+                    if (cached.id) url += '&id=' + encodeURIComponent(cached.id);
+                    else if (cached.email) url += '&email=' + encodeURIComponent(cached.email);
                 }
-                if (dateElem) {
-                    const options = { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' };
-                    dateElem.innerText = now.toLocaleDateString('en-US', options).toUpperCase();
+
+                const res = await fetch(url);
+                if (res.ok) {
+                    const json = await res.json();
+                    if (json.status === 'success' && json.data) {
+                        currentCsoUser = json.data;
+                        sessionStorage.setItem('uniguard_user', JSON.stringify(currentCsoUser));
+                        renderProfile(currentCsoUser);
+                        return;
+                    }
+                }
+
+                // Fallback to session cache
+                if (cached) {
+                    currentCsoUser = cached;
+                    renderProfile(currentCsoUser);
+                }
+            } catch (err) {
+                console.error('Error loading profile from database:', err);
+                const stored = sessionStorage.getItem('uniguard_user');
+                if (stored) {
+                    try {
+                        currentCsoUser = JSON.parse(stored);
+                        renderProfile(currentCsoUser);
+                    } catch (e) {}
+                }
+            }
+        }
+
+        function renderProfile(user) {
+            if (!user) return;
+            const fname = (user.fname || '').trim();
+            const lname = (user.lname || '').trim();
+            const fullName = (fname || lname) ? `${fname} ${lname}`.trim() : (user.username || 'Officer');
+
+            // Left card display
+            const cardDisplayName = document.getElementById('cardDisplayName');
+            if (cardDisplayName) cardDisplayName.textContent = fullName;
+
+            const serviceIdVal = user.badge_id || (user.id ? ('CSO-' + user.id) : 'CSO-1001');
+            const cardOfficerId = document.getElementById('cardOfficerId');
+            if (cardOfficerId) cardOfficerId.textContent = 'ID: ' + serviceIdVal;
+
+            const serviceIdInput = document.getElementById('serviceId');
+            if (serviceIdInput) serviceIdInput.value = serviceIdVal;
+
+            // Avatars
+            const mainAvatar = document.getElementById('mainAvatar');
+            if (mainAvatar) {
+                const picUrl = user.profile_picture || (user.meta_data ? user.meta_data.profile_picture : null);
+                if (picUrl && picUrl.trim() !== '') {
+                    mainAvatar.src = picUrl;
                 }
             }
 
-            updateTime();
-            setInterval(updateTime, 1000);
+            // Form inputs
+            const fnInput = document.getElementById('firstName');
+            if (fnInput) fnInput.value = fname;
+
+            const lnInput = document.getElementById('lastName');
+            if (lnInput) lnInput.value = lname;
+
+            const emailInput = document.getElementById('email');
+            if (emailInput) emailInput.value = user.email || '';
+
+            const phoneInput = document.getElementById('phone');
+            if (phoneInput) phoneInput.value = user.phone || (user.meta_data ? user.meta_data.phone : '') || '';
+
+            const nicInput = document.getElementById('nic');
+            if (nicInput) nicInput.value = user.nic || 'N/A';
+
+            const dateJoinedInput = document.getElementById('dateJoined');
+            if (dateJoinedInput) {
+                if (user.created_at) {
+                    const d = new Date(user.created_at);
+                    if (!isNaN(d.getTime())) {
+                        dateJoinedInput.value = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+                    } else {
+                        dateJoinedInput.value = user.created_at;
+                    }
+                } else {
+                    dateJoinedInput.value = 'N/A';
+                }
+            }
+
+            // Sync with global header helper if available
+            if (typeof applyCsoUserData === 'function') {
+                applyCsoUserData(user);
+            }
         }
+
         // Preview Profile Image on File Selection
         function previewImage(event) {
+            hideProfileAlert();
             const file = event.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function (e) {
-                    document.getElementById('mainAvatar').src = e.target.result;
-                    document.getElementById('topbarAvatar').src = e.target.result;
-                }
-                reader.readAsDataURL(file);
+            if (!file) return;
+
+            // Validate format
+            const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+            if (!validTypes.includes(file.type)) {
+                showProfileAlert('error', 'Please select a valid image file (JPG, PNG, WEBP, or GIF).');
+                event.target.value = '';
+                return;
             }
+
+            // Validate size < 5MB
+            if (file.size > 5 * 1024 * 1024) {
+                showProfileAlert('error', 'Selected image exceeds the 5MB size limit.');
+                event.target.value = '';
+                return;
+            }
+
+            selectedAvatarFile = file;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const mainAvatar = document.getElementById('mainAvatar');
+                if (mainAvatar) mainAvatar.src = e.target.result;
+
+                // Sync topbar avatar preview
+                const userProfileContainer = document.querySelector('.user-profile');
+                if (userProfileContainer) {
+                    let avatarImg = userProfileContainer.querySelector('img.avatar');
+                    if (!avatarImg) {
+                        const existingAvatars = userProfileContainer.querySelectorAll('img.avatar, .avatar-initial, .avatar-icon');
+                        existingAvatars.forEach(el => el.remove());
+                        avatarImg = document.createElement('img');
+                        avatarImg.className = 'avatar';
+                        avatarImg.style.width = '34px';
+                        avatarImg.style.height = '34px';
+                        avatarImg.style.borderRadius = '50%';
+                        avatarImg.style.objectFit = 'cover';
+                        userProfileContainer.insertBefore(avatarImg, userProfileContainer.firstChild);
+                    }
+                    avatarImg.src = e.target.result;
+                }
+            };
+            reader.readAsDataURL(file);
         }
 
         // Handle Profile Form Save
-        function handleSaveProfile(event) {
+        async function handleSaveProfile(event) {
             event.preventDefault();
-            const firstName = document.getElementById('firstName').value;
-            const lastName = document.getElementById('lastName').value;
-            const fullName = `${firstName} ${lastName}`.trim();
+            hideProfileAlert();
 
-            // Sync Name Updates across UI
-            document.getElementById('cardDisplayName').innerText = fullName;
-            document.getElementById('displayUserName').innerText = fullName;
+            const saveBtn = document.getElementById('btnSaveProfile') || document.querySelector('#profileForm .btn-save');
+            const originalBtnHtml = saveBtn.innerHTML;
 
-            alert('Profile updated successfully!');
+            const firstName = document.getElementById('firstName').value.trim();
+            const lastName = document.getElementById('lastName').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const phone = document.getElementById('phone').value.trim();
+
+            if (!firstName) {
+                showProfileAlert('error', 'Please enter your First Name.');
+                return;
+            }
+
+            if (!email) {
+                showProfileAlert('error', 'Please enter your Official Email.');
+                return;
+            }
+
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving Changes...';
+
+            try {
+                const formData = new FormData();
+                formData.append('action', 'update_profile');
+                if (currentCsoUser && currentCsoUser.id) {
+                    formData.append('id', currentCsoUser.id);
+                }
+                formData.append('role', 'CSO');
+                formData.append('fname', firstName);
+                formData.append('lname', lastName);
+                formData.append('email', email);
+                formData.append('phone', phone);
+
+                if (selectedAvatarFile) {
+                    formData.append('profile_picture', selectedAvatarFile);
+                }
+
+                const res = await fetch('/Uniguard/BackEnd/index.php', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const json = await res.json();
+
+                if (res.ok && json.status === 'success') {
+                    currentCsoUser = json.user;
+                    sessionStorage.setItem('uniguard_user', JSON.stringify(currentCsoUser));
+
+                    renderProfile(currentCsoUser);
+
+                    const avatarInput = document.getElementById('avatarInput');
+                    if (avatarInput) avatarInput.value = '';
+                    selectedAvatarFile = null;
+
+                    showProfileAlert('success', 'Profile details saved to database successfully!');
+                } else {
+                    showProfileAlert('error', json.message || 'Failed to update profile.');
+                }
+            } catch (err) {
+                console.error('Error saving profile:', err);
+                showProfileAlert('error', 'A network or server error occurred. Please try again.');
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = originalBtnHtml;
+            }
+        }
+
+        function togglePwVisibility(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            btn.innerHTML = isHidden
+                ? '<i class="fa-regular fa-eye-slash"></i>'
+                : '<i class="fa-regular fa-eye"></i>';
+        }
+
+        function showPasswordAlert(type, message) {
+            const alertBox = document.getElementById('passwordAlert');
+            if (!alertBox) return;
+            alertBox.style.display = 'block';
+            if (type === 'success') {
+                alertBox.style.background = '#ecfdf5';
+                alertBox.style.color = '#065f46';
+                alertBox.style.border = '1px solid #a7f3d0';
+                alertBox.innerHTML = '<i class="fa-solid fa-circle-check" style="margin-right: 6px;"></i> ' + message;
+            } else {
+                alertBox.style.background = '#fef2f2';
+                alertBox.style.color = '#991b1b';
+                alertBox.style.border = '1px solid #fecaca';
+                alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="margin-right: 6px;"></i> ' + message;
+            }
+        }
+
+        function hidePasswordAlert() {
+            const alertBox = document.getElementById('passwordAlert');
+            if (alertBox) alertBox.style.display = 'none';
+        }
+
+        // Handle Verified Password Change
+        async function handleChangePassword(event) {
+            event.preventDefault();
+            hidePasswordAlert();
+
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+
+            if (!currentPassword) {
+                showPasswordAlert('error', 'Please enter your current password.');
+                return;
+            }
+            if (newPassword.length < 8) {
+                showPasswordAlert('error', 'New password must be at least 8 characters long.');
+                return;
+            }
+            if (newPassword !== confirmPassword) {
+                showPasswordAlert('error', 'New password and confirm password do not match.');
+                return;
+            }
+            if (currentPassword === newPassword) {
+                showPasswordAlert('error', 'New password must be different from your current password.');
+                return;
+            }
+
+            const btn = document.getElementById('btnUpdatePassword');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying & Updating...';
+
+            try {
+                const payload = {
+                    role: 'CSO',
+                    id: currentCsoUser ? currentCsoUser.id : null,
+                    currentPassword: currentPassword,
+                    newPassword: newPassword,
+                    confirmPassword: confirmPassword
+                };
+
+                const res = await fetch('/Uniguard/BackEnd/index.php?action=update_profile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const json = await res.json();
+                if (res.ok && json.status === 'success') {
+                    document.getElementById('passwordForm').reset();
+                    showPasswordAlert('success', 'Password updated successfully!');
+                } else {
+                    showPasswordAlert('error', json.message || 'Could not update password.');
+                }
+            } catch (err) {
+                console.error('Error updating CSO password:', err);
+                showPasswordAlert('error', 'Network error while updating password. Please try again.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
         }
     </script>
 
   <script src="csoHeader.js?v=1.0.6"></script>
+  <script src="cso-notifications.js"></script>
 </body>
 
 </html>

@@ -1,71 +1,56 @@
-// Sample Critical Incidents Data (With Evidence & Action Logs)
-let incidentData = JSON.parse(localStorage.getItem("uniguard_incidents")) || [
-  {
-    id: 101,
-    code: "INC-2026-089",
-    type: "Perimeter Gate Security Breach",
-    sector: "UCSC Sector",
-    location: "Gate 03 Fence Line",
-    status: "Pending Action", // Updated status
-    assignedOic: "A.B. Perera",
-    description: "Unauthorized access attempt spotted on CCTV camera 04 along the east perimeter fence at 02:15 AM.",
-    evidence: [
-      "https://images.unsplash.com/photo-1557597774-9d273605dfa9?w=300&auto=format&fit=crop&q=60",
-      "https://images.unsplash.com/photo-1508873696983-2df515122519?w=300&auto=format&fit=crop&q=60"
-    ],
-    directives: "CSO ordered immediate perimeter sweep and patrol reinforcement."
-  },
-  {
-    id: 102,
-    code: "INC-2026-092",
-    type: "Lab Equipment Theft Attempt",
-    sector: "Science Block",
-    location: "Physics Lab 02",
-    status: "Pending Action", // Updated status
-    assignedOic: "K.L. Ratnayake",
-    description: "Window latch tampered with overnight. Two specialized desktop workstations prepared for removal near the rear emergency door.",
-    evidence: [
-      "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=300&auto=format&fit=crop&q=60"
-    ],
-    directives: "Escalated to local police. Forensics team summoned to clear scene."
-  },
-  {
-    id: 103,
-    code: "INC-2026-095",
-    type: "Unlawful Gathering / Noise Disturbance",
-    sector: "Main Library Complex",
-    location: "Library Courtyard",
-    status: "CSO Resolved", // Updated status
-    assignedOic: "M.S. Jayasinghe",
-    description: "Group of non-registered individuals gathered after operational hours. Dispersed peacefully upon JSO intervention.",
-    evidence: [],
-    directives: "Standard clearance executed. No further intervention needed."
-  }
-];
+/**
+ * UNIGUARD - CSO CRITICAL INCIDENTS CONTROL PANEL
+ * CSO ONLY views critical incidents escalated by OICs (escalated_to_cso = 1)
+ */
+
+let incidentData = [];
 
 document.addEventListener("DOMContentLoaded", () => {
   startLiveClock();
-  renderIncidentTable();
-  updateMetrics();
+  fetchCsoIncidents();
 });
 
 // Live Clock in Topbar
 function startLiveClock() {
-  initOfficerStatus();
-    updateGreeting();
+  updateGreeting();
   const updateClock = () => {
-    updateGreeting();
-    const now = new Date();
-    const timeElem = document.getElementById("current-time");
-    const dateElem = document.getElementById("current-date");
-
-    if (timeElem && dateElem) {
-      timeElem.textContent = now.toLocaleTimeString("en-US", { hour12: true });
-      dateElem.textContent = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-    }
+    if (typeof initLiveClock === 'function') initLiveClock();
   };
   updateClock();
-  setInterval(updateClock, 1000);
+}
+
+// Fetch Critical Incidents escalated by OICs from Database
+async function fetchCsoIncidents() {
+  const tbody = document.getElementById("incident-table-body");
+  if (!tbody) return;
+
+  try {
+    const res = await fetch('/Uniguard/BackEnd/index.php?action=get_incidents&role=cso');
+    const result = await res.json();
+
+    if (result.status === 'success' && Array.isArray(result.data)) {
+      incidentData = result.data.map(i => ({
+        id: i.id,
+        code: i.code,
+        type: i.type,
+        sector: i.sector,
+        location: i.location,
+        status: i.status || 'Pending Action',
+        assignedOic: i.assigned_oic || 'Unassigned',
+        description: i.description || '',
+        evidence: Array.isArray(i.evidence) ? i.evidence : [],
+        directives: i.directives || i.oic_remarks || 'Pending CSO directive.'
+      }));
+      renderIncidentTable(incidentData);
+      updateMetrics();
+    } else {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 2rem; color: #94a3b8;">No critical incidents escalated by OICs at this time.</td></tr>`;
+      updateMetrics();
+    }
+  } catch (err) {
+    console.error("Failed to load CSO critical incidents:", err);
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 2rem; color: #dc2626;">Error retrieving critical incidents from database.</td></tr>`;
+  }
 }
 
 // Render Table (Replacing Severity with CSO Resolution Status)
@@ -84,7 +69,7 @@ function renderIncidentTable(dataToRender = incidentData) {
     const tr = document.createElement("tr");
 
     // Resolution Status Badges
-    const isResolved = inc.status === "CSO Resolved";
+    const isResolved = inc.status === "CSO Resolved" || inc.status === "Resolved";
     const statusBadgeClass = isResolved ? "status-resolved" : "status-pending";
     const statusIcon = isResolved ? "fa-circle-check" : "fa-clock";
     const statusColor = isResolved ? "#059669" : "#d97706";
@@ -92,20 +77,20 @@ function renderIncidentTable(dataToRender = incidentData) {
 
     tr.innerHTML = `
       <td>
-        <div style="font-weight:700; color:#1e293b;">${inc.code}</div>
-        <div style="font-size:0.85rem; color:#475569; font-weight:600;">${inc.type}</div>
+        <div style="font-weight:700; color:#1e293b;">${escapeHTML(inc.code)}</div>
+        <div style="font-size:0.85rem; color:#475569; font-weight:600;">${escapeHTML(inc.type)}</div>
       </td>
       <td>
-        <span class="department-badge">${inc.sector}</span>
-        <div style="font-size:0.75rem; color:#64748b; margin-top:2px;"><i class="fa-solid fa-location-dot"></i> ${inc.location}</div>
+        <span class="department-badge">${escapeHTML(inc.sector)}</span>
+        <div style="font-size:0.75rem; color:#64748b; margin-top:2px;"><i class="fa-solid fa-location-dot"></i> ${escapeHTML(inc.location)}</div>
       </td>
       <td>
         <span class="status-pill ${statusBadgeClass}" style="background: ${statusBg}; color: ${statusColor}; padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;">
-          <i class="fa-solid ${statusIcon}"></i> ${inc.status}
+          <i class="fa-solid ${statusIcon}"></i> ${escapeHTML(inc.status)}
         </span>
       </td>
       <td>
-        <div style="font-weight:600; color:#334155;">${inc.assignedOic || "Unassigned"}</div>
+        <div style="font-weight:600; color:#334155;"><i class="fa-solid fa-user-shield" style="color: #0088ff; margin-right: 4px;"></i>${escapeHTML(inc.assignedOic || "Unassigned")}</div>
       </td>
       <td class="text-right">
         <div class="action-btns">
@@ -128,14 +113,14 @@ function renderIncidentTable(dataToRender = incidentData) {
 function updateMetrics() {
   const totalElem = document.getElementById("total-incidents-count");
   const activeElem = document.getElementById("active-incidents-count");
-  const resolvedElem = document.getElementById("resolved-incidents-count");
+  const resolvedElem = document.getElementById("urgent-incidents-count");
 
   if (totalElem) totalElem.textContent = incidentData.length;
 
   const pendingCount = incidentData.filter((i) => i.status === "Pending Action").length;
   if (activeElem) activeElem.textContent = pendingCount;
 
-  const resolvedCount = incidentData.filter((i) => i.status === "CSO Resolved").length;
+  const resolvedCount = incidentData.filter((i) => i.status === "CSO Resolved" || i.status === "Resolved").length;
   if (resolvedElem) resolvedElem.textContent = resolvedCount;
 }
 
@@ -147,11 +132,11 @@ function filterIncidentTable() {
   const query = input.value.toLowerCase().trim();
   const filtered = incidentData.filter(
     (i) =>
-      i.code.toLowerCase().includes(query) ||
-      i.type.toLowerCase().includes(query) ||
-      i.sector.toLowerCase().includes(query) ||
-      i.location.toLowerCase().includes(query) ||
-      i.status.toLowerCase().includes(query) ||
+      (i.code && i.code.toLowerCase().includes(query)) ||
+      (i.type && i.type.toLowerCase().includes(query)) ||
+      (i.sector && i.sector.toLowerCase().includes(query)) ||
+      (i.location && i.location.toLowerCase().includes(query)) ||
+      (i.status && i.status.toLowerCase().includes(query)) ||
       (i.assignedOic && i.assignedOic.toLowerCase().includes(query))
   );
   renderIncidentTable(filtered);
@@ -179,44 +164,6 @@ function openReportModal() {
   openModal("incidentModal");
 }
 
-// Log New Incident Form Submit
-function handleFormSubmit(event) {
-  event.preventDefault();
-  
-  const type = document.getElementById("incident-title").value.trim();
-  const sector = document.getElementById("incident-sector").value;
-  const location = document.getElementById("incident-location").value.trim();
-  const status = document.getElementById("incident-status").value; // Replaced severity
-  const assignedOic = document.getElementById("incident-assigned-oic").value;
-  const description = document.getElementById("incident-description").value.trim();
-  const evidenceInput = document.getElementById("incident-evidence-url").value.trim();
-
-  // Parse image evidence links
-  let evidence = [];
-  if (evidenceInput) {
-    evidence = evidenceInput.split(",").map((url) => url.trim()).filter((url) => url.length > 0);
-  }
-
-  const newId = incidentData.length > 0 ? Math.max(...incidentData.map((i) => i.id)) + 1 : 101;
-  const code = `INC-2026-${String(newId).padStart(3, "0")}`;
-
-  incidentData.unshift({
-    id: newId,
-    code,
-    type,
-    sector,
-    location,
-    status,
-    assignedOic,
-    description,
-    evidence,
-    directives: "Incident logged. Pending CSO field action."
-  });
-
-  saveAndRefresh();
-  closeModal("incidentModal");
-}
-
 // Open CSO Take Action Modal
 function openActionModal(id) {
   const inc = incidentData.find((item) => item.id === id);
@@ -224,40 +171,142 @@ function openActionModal(id) {
 
   document.getElementById("action-incident-id").value = inc.id;
   document.getElementById("action-incident-code").value = `${inc.code} - ${inc.type}`;
-  document.getElementById("action-status").value = inc.status || "Pending Action"; // Replaced severity dropdown
-  document.getElementById("action-assigned-oic").value = inc.assignedOic || "Unassigned";
+
+  const isResolved = (inc.status === "CSO Resolved" || inc.status === "Resolved");
+  const decisionSelect = document.getElementById("action-decision");
+  if (decisionSelect) {
+    decisionSelect.value = isResolved ? "RESOLVED" : "NOT_RESOLVED";
+  }
+
+  const oicSelect = document.getElementById("action-assigned-oic");
+  if (oicSelect) {
+    let found = false;
+    for (let opt of oicSelect.options) {
+      if (opt.value === inc.assignedOic || (inc.assignedOic && inc.assignedOic.includes(opt.value))) {
+        opt.selected = true;
+        found = true;
+        break;
+      }
+    }
+    if (!found && inc.assignedOic && inc.assignedOic !== "Unassigned") {
+      const newOpt = new Option(inc.assignedOic, inc.assignedOic, true, true);
+      oicSelect.add(newOpt);
+    }
+  }
+
   document.getElementById("action-directive").value = inc.directives || "";
 
+  toggleCsoActionFields();
   openModal("actionModal");
 }
 
-// Process CSO Take Action Submit
-function handleActionSubmit(event) {
+// Toggle display fields based on CSO Decision (Resolved, Not Resolved, Delete)
+function toggleCsoActionFields() {
+  const decision = document.getElementById("action-decision") ? document.getElementById("action-decision").value : "RESOLVED";
+  const detailsSection = document.getElementById("cso-details-section");
+  const deleteWarning = document.getElementById("cso-delete-warning");
+  const submitBtn = document.getElementById("btn-cso-submit");
+  const directiveLabel = document.getElementById("cso-directive-label");
+
+  if (decision === "DELETE") {
+    if (detailsSection) detailsSection.style.display = "none";
+    if (deleteWarning) deleteWarning.style.display = "block";
+    if (submitBtn) {
+      submitBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i> Permanently Delete Incident';
+      submitBtn.style.background = "#dc2626";
+    }
+  } else if (decision === "RESOLVED") {
+    if (detailsSection) detailsSection.style.display = "block";
+    if (deleteWarning) deleteWarning.style.display = "none";
+    if (directiveLabel) directiveLabel.textContent = "Resolution Summary / Directives";
+    if (submitBtn) {
+      submitBtn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Mark as Resolved';
+      submitBtn.style.background = "#10b981";
+    }
+  } else {
+    // NOT_RESOLVED
+    if (detailsSection) detailsSection.style.display = "block";
+    if (deleteWarning) deleteWarning.style.display = "none";
+    if (directiveLabel) directiveLabel.textContent = "CSO Directives & Investigation Notes";
+    if (submitBtn) {
+      submitBtn.innerHTML = '<i class="fa-solid fa-clock"></i> Keep Not Resolved / Update Directives';
+      submitBtn.style.background = "#0284c7";
+    }
+  }
+}
+
+// Delete directly from action modal footer button
+async function deleteFromModal() {
+  const id = parseInt(document.getElementById("action-incident-id").value);
+  if (!id) return;
+  closeModal("actionModal");
+  await deleteIncident(id);
+}
+
+// Process CSO Take Action Submit to Database
+async function handleActionSubmit(event) {
   event.preventDefault();
 
   const id = parseInt(document.getElementById("action-incident-id").value);
-  const updatedStatus = document.getElementById("action-status").value; // Replaced severity
-  const updatedOic = document.getElementById("action-assigned-oic").value;
-  const newDirective = document.getElementById("action-directive").value.trim();
+  const decision = document.getElementById("action-decision").value;
 
-  const index = incidentData.findIndex((item) => item.id === id);
-  if (index !== -1) {
-    incidentData[index].status = updatedStatus;
-    incidentData[index].assignedOic = updatedOic;
-    incidentData[index].directives = newDirective;
-    saveAndRefresh();
+  if (decision === "DELETE") {
+    closeModal("actionModal");
+    await deleteIncident(id);
+    return;
   }
 
-  closeModal("actionModal");
-  alert(`CSO Action Directive & Status successfully updated for ${incidentData[index].code}.`);
+  const updatedStatus = (decision === "RESOLVED") ? "CSO Resolved" : "Pending Action";
+  const updatedOic = document.getElementById("action-assigned-oic") ? document.getElementById("action-assigned-oic").value : "Unassigned";
+  const newDirective = document.getElementById("action-directive") ? document.getElementById("action-directive").value.trim() : "";
+
+  try {
+    const res = await fetch('/Uniguard/BackEnd/index.php?action=cso_incident_action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        incident_id: id,
+        status: updatedStatus,
+        assigned_oic: updatedOic,
+        directive: newDirective
+      })
+    });
+
+    const result = await res.json();
+    if (result.status === 'success') {
+      closeModal("actionModal");
+      alert(result.message || 'CSO action saved successfully.');
+      await fetchCsoIncidents();
+    } else {
+      alert('Error: ' + (result.message || 'Failed to update action.'));
+    }
+  } catch (err) {
+    console.error('Error updating CSO action:', err);
+    alert('Server communication error. Please try again.');
+  }
 }
 
-// Delete Incident
-function deleteIncident(id) {
+// Delete Incident from Database
+async function deleteIncident(id) {
   const inc = incidentData.find((item) => item.id === id);
-  if (inc && confirm(`Are you sure you want to permanently delete critical incident record ${inc.code}?`)) {
-    incidentData = incidentData.filter((item) => item.id !== id);
-    saveAndRefresh();
+  if (!inc) return;
+
+  if (confirm(`Are you sure you want to permanently delete critical incident record ${inc.code}?`)) {
+    try {
+      const res = await fetch(`/Uniguard/BackEnd/index.php?action=delete_incident&id=${id}`, {
+        method: 'POST'
+      });
+      const result = await res.json();
+      if (result.status === 'success') {
+        alert(result.message || 'Incident deleted.');
+        await fetchCsoIncidents();
+      } else {
+        alert('Error: ' + (result.message || 'Failed to delete incident.'));
+      }
+    } catch (err) {
+      console.error('Error deleting incident:', err);
+      alert('Server communication error. Please try again.');
+    }
   }
 }
 
@@ -270,13 +319,13 @@ function openBriefingModal(id) {
   document.getElementById("briefing-title").textContent = `${inc.type} - ${inc.sector} [${inc.location}]`;
   
   const formattedDetails = `
-    <strong>Report Observations:</strong><br>${inc.description}
+    <strong>Report Observations:</strong><br>${escapeHTML(inc.description)}
     <br><br>
-    <strong>Resolution Status:</strong> ${inc.status}
+    <strong>Resolution Status:</strong> ${escapeHTML(inc.status)}
     <br>
-    <strong>Assigned Officer:</strong> ${inc.assignedOic || "Unassigned"}
+    <strong>Assigned OIC:</strong> ${escapeHTML(inc.assignedOic || "Unassigned")}
     <br>
-    <strong>CSO Action Directives:</strong> ${inc.directives || "No action log attached."}
+    <strong>CSO Action Directives / OIC Remarks:</strong> ${escapeHTML(inc.directives || "No action log attached.")}
   `;
   document.getElementById("briefing-details").innerHTML = formattedDetails;
 
@@ -301,17 +350,13 @@ function openBriefingModal(id) {
   openModal("briefingModal");
 }
 
-// Sync LocalStorage & UI Refresh
-function saveAndRefresh() {
-  localStorage.setItem("uniguard_incidents", JSON.stringify(incidentData));
-  filterIncidentTable();
-  updateMetrics();
+function escapeHTML(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-document.querySelector('.sidebar-footer .btn-logout').addEventListener('click', function() {
-    // Clear session storage or tokens here if needed
-    // localStorage.removeItem('token');
-    
-    window.location.href = '../loginPage.html';
+
+document.querySelector('.sidebar-footer .btn-logout')?.addEventListener('click', function() {
+  window.location.href = '../loginPage.html';
 });
 
 function updateGreeting() {
@@ -330,75 +375,3 @@ function updateGreeting() {
     el.textContent = greetingText + (hasComma ? "," : "");
   });
 }
-
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", updateGreeting); } else { updateGreeting(); } })();
-
-
-
-(function injectStatusStyle() {
-  if (document.getElementById("ug-status-style")) return;
-  const style = document.createElement("style");
-  style.id = "ug-status-style";
-  style.textContent = `
-    .welcome-greet { display: flex !important; align-items: center !important; gap: 0.6rem !important; flex-wrap: wrap !important; }
-    .officer-status-picker { display: inline-flex !important; align-items: center !important; gap: 6px !important; background: #ffffff !important; border: 1px solid #cbd5e1 !important; border-radius: 20px !important; padding: 3px 10px !important; margin-left: 6px !important; font-size: 0.78rem !important; font-weight: 600 !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important; transition: all 0.2s ease !important; cursor: pointer !important; }
-    .officer-status-picker:hover { border-color: #0088ff !important; box-shadow: 0 2px 5px rgba(0, 136, 255, 0.15) !important; }
-    .status-indicator-dot { width: 9px !important; height: 9px !important; border-radius: 50% !important; display: inline-block !important; flex-shrink: 0 !important; transition: background-color 0.25s ease, box-shadow 0.25s ease !important; }
-    .status-indicator-dot.active { background-color: #10b981 !important; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important; }
-    .status-indicator-dot.leave { background-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25) !important; }
-    .status-select { border: none !important; background: transparent !important; font-size: 0.78rem !important; font-weight: 700 !important; color: #1e293b !important; cursor: pointer !important; outline: none !important; font-family: inherit !important; padding-right: 2px !important; }
-    .status-select option { font-weight: 600 !important; color: #1e293b !important; background: #ffffff !important; }
-  `;
-  document.head.appendChild(style);
-})();
-
-function initOfficerStatus() {
-  const greetContainer = document.querySelector(".welcome-greet");
-  if (!greetContainer) return;
-
-  let picker = greetContainer.querySelector("[data-status-picker]");
-  if (!picker) {
-    picker = document.createElement("div");
-    picker.className = "officer-status-picker";
-    picker.setAttribute("data-status-picker", "");
-    picker.innerHTML = `
-      <span class="status-indicator-dot active" data-status-dot></span>
-      <select class="status-select" data-status-select title="Change your active status">
-        <option value="On Active">On Active</option>
-        <option value="On Leave">On Leave</option>
-      </select>
-    `;
-    greetContainer.appendChild(picker);
-  }
-
-  const select = picker.querySelector("[data-status-select]");
-  const dot = picker.querySelector("[data-status-dot]");
-  if (!select || !dot) return;
-
-  let roleKey = "uniguard_officer_status";
-  const pathStr = window.location.pathname.toLowerCase();
-  if (pathStr.includes("/cso/")) roleKey = "uniguard_status_CSO";
-  else if (pathStr.includes("/oic/")) roleKey = "uniguard_status_OIC";
-  else if (pathStr.includes("/jso/")) roleKey = "uniguard_status_JSO";
-
-  const savedStatus = localStorage.getItem(roleKey) || localStorage.getItem("uniguard_officer_status") || "On Active";
-  select.value = savedStatus;
-  updateDotClass(savedStatus);
-
-  function updateDotClass(val) {
-    if (val === "On Leave") {
-      dot.className = "status-indicator-dot leave";
-    } else {
-      dot.className = "status-indicator-dot active";
-    }
-  }
-
-  select.onchange = function () {
-    const val = select.value;
-    localStorage.setItem(roleKey, val);
-    localStorage.setItem("uniguard_officer_status", val);
-    updateDotClass(val);
-  };
-}
-
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", initOfficerStatus); } else { initOfficerStatus(); } })();

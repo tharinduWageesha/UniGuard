@@ -51,6 +51,84 @@ class User
     }
 
     /**
+     * Find user by matching NIC and Email Address (Email is Username across the system).
+     * Sanitizes inputs (trims, lowercases email, removes hyphens/spaces from NIC).
+     */
+    public function findByNicAndEmail($nic, $email)
+    {
+        $cleanNic = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', trim($nic)));
+        $cleanEmail = strtolower(trim($email));
+
+        if (empty($cleanNic) || empty($cleanEmail)) {
+            return false;
+        }
+
+        foreach ($this->tableRoleMap as $table => $roleDisplay) {
+            try {
+                // Check if table has nic or nic_passport column
+                $colStmt = $this->conn->query("DESCRIBE `{$table}`");
+                $cols = $colStmt->fetchAll(PDO::FETCH_COLUMN);
+                $nicCol = null;
+                if (in_array('nic', $cols)) {
+                    $nicCol = 'nic';
+                } elseif (in_array('nic_passport', $cols)) {
+                    $nicCol = 'nic_passport';
+                }
+
+                if (!$nicCol) {
+                    continue;
+                }
+
+                $query = "SELECT * FROM `{$table}` 
+                          WHERE (LOWER(TRIM(email)) = :email OR LOWER(TRIM(username)) = :email)
+                          LIMIT 1";
+                $stmt = $this->conn->prepare($query);
+                $stmt->bindParam(':email', $cleanEmail);
+                $stmt->execute();
+                $user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+                if ($user) {
+                    $dbNic = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', trim($user[$nicCol] ?? '')));
+                    // Also check if index_number or employee_id was used as alternative ID
+                    $altId1 = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', trim($user['index_number'] ?? '')));
+                    $altId2 = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', trim($user['employee_id'] ?? '')));
+
+                    if (($dbNic !== '' && $dbNic === $cleanNic) || ($altId1 !== '' && $altId1 === $cleanNic) || ($altId2 !== '' && $altId2 === $cleanNic)) {
+                        $user['role'] = $roleDisplay;
+                        $user['_source_table'] = $table;
+                        return $user;
+                    }
+                }
+            } catch (Exception $e) {
+                continue;
+            }
+        }
+
+        return false;
+    }
+
+    public function findByNicUsernameEmail($nic, $username, $email)
+    {
+        $targetEmail = !empty($email) ? $email : $username;
+        return $this->findByNicAndEmail($nic, $targetEmail);
+    }
+
+    /**
+     * Update password for a specific user role and ID
+     */
+    public function updatePassword($id, $role, $newPassword)
+    {
+        $table = $this->getTableForRole($role);
+        $hashed = password_hash($newPassword, PASSWORD_BCRYPT);
+        $query = "UPDATE `{$table}` SET password = :pwd WHERE id = :id";
+        $stmt = $this->conn->prepare($query);
+        return $stmt->execute([
+            ':pwd' => $hashed,
+            ':id' => (int)$id
+        ]);
+    }
+
+    /**
      * Find user across role tables by username or email.
      */
     public function findByUsernameOrEmail($identifier, $role = null)
@@ -121,6 +199,11 @@ class User
                     'assigned_sector' => $user['assigned_sector'] ?? null,
                     'badge_id' => $user['badge_id'] ?? null,
                     'phone' => $user['phone'] ?? $user['contact_phone'] ?? $user['office_phone'] ?? null,
+                    'nic' => $user['nic'] ?? $user['nic_passport'] ?? null,
+                    'address' => $user['address'] ?? null,
+                    'emergency_name' => $user['emergency_name'] ?? null,
+                    'emergency_relation' => $user['emergency_relation'] ?? null,
+                    'emergency_phone' => $user['emergency_phone'] ?? null,
                     'shift_schedule' => $user['shift_schedule'] ?? null,
                     'reporting_cso' => $user['reporting_cso'] ?? null,
                     'department' => $user['department'] ?? null,
@@ -128,8 +211,18 @@ class User
                     'index_number' => $user['index_number'] ?? null,
                     'employee_id' => $user['employee_id'] ?? null,
                     'designation' => $user['designation'] ?? null,
-                    'profile_picture' => $user['profile_picture'] ?? null
+                    'profile_picture' => $user['profile_picture'] ?? null,
+                    'vehicle_number' => $user['vehicle_number'] ?? $user['vehicle_no'] ?? null
                 ];
+                if (!isset($user['nic']) && isset($user['nic_passport'])) {
+                    $user['nic'] = $user['nic_passport'];
+                }
+                if (!isset($user['phone']) && isset($user['contact_phone'])) {
+                    $user['phone'] = $user['contact_phone'];
+                }
+                if (!isset($user['vehicle_no']) && isset($user['vehicle_number'])) {
+                    $user['vehicle_no'] = $user['vehicle_number'];
+                }
                 return $user;
             }
         }
@@ -153,7 +246,7 @@ class User
             'fname' => $fname,
             'lname' => $lname,
             'email' => $email,
-            'username' => $username,
+            'username' => !empty($email) ? $email : $username,
             'password' => $hashedPassword,
             'status' => $status
         ];
@@ -216,6 +309,11 @@ class User
                     'assigned_sector' => $row['assigned_sector'] ?? null,
                     'badge_id' => $row['badge_id'] ?? null,
                     'phone' => $row['phone'] ?? $row['contact_phone'] ?? $row['office_phone'] ?? null,
+                    'nic' => $row['nic'] ?? $row['nic_passport'] ?? null,
+                    'address' => $row['address'] ?? null,
+                    'emergency_name' => $row['emergency_name'] ?? null,
+                    'emergency_relation' => $row['emergency_relation'] ?? null,
+                    'emergency_phone' => $row['emergency_phone'] ?? null,
                     'shift_schedule' => $row['shift_schedule'] ?? null,
                     'reporting_cso' => $row['reporting_cso'] ?? null,
                     'department' => $row['department'] ?? null,
@@ -223,8 +321,18 @@ class User
                     'index_number' => $row['index_number'] ?? null,
                     'employee_id' => $row['employee_id'] ?? null,
                     'designation' => $row['designation'] ?? null,
-                    'profile_picture' => $row['profile_picture'] ?? null
+                    'profile_picture' => $row['profile_picture'] ?? null,
+                    'vehicle_number' => $row['vehicle_number'] ?? $row['vehicle_no'] ?? null
                 ];
+                if (!isset($row['nic']) && isset($row['nic_passport'])) {
+                    $row['nic'] = $row['nic_passport'];
+                }
+                if (!isset($row['phone']) && isset($row['contact_phone'])) {
+                    $row['phone'] = $row['contact_phone'];
+                }
+                if (!isset($row['vehicle_no']) && isset($row['vehicle_number'])) {
+                    $row['vehicle_no'] = $row['vehicle_number'];
+                }
                 $allUsers[] = $row;
             }
         }
@@ -248,7 +356,7 @@ class User
             'fname' => $fname,
             'lname' => $lname,
             'email' => $email,
-            'username' => $username,
+            'username' => !empty($email) ? $email : $username,
             'status' => $status
         ];
 
@@ -281,6 +389,38 @@ class User
         $stmt = $this->conn->prepare($query);
 
         return $stmt->execute($params);
+    }
+
+    /**
+     * Update user account status (Active, Deactivated, Suspended).
+     * Soft delete pattern: preserves audit trails and historical records.
+     */
+    public function updateStatus($id, $status, $role = null)
+    {
+        $validStatuses = ['Active', 'Deactivated', 'Suspended'];
+        $cleanStatus = in_array(ucfirst(strtolower($status)), $validStatuses) ? ucfirst(strtolower($status)) : 'Deactivated';
+
+        if ($role) {
+            $table = $this->getTableForRole($role);
+            $query = "UPDATE `{$table}` SET status = :status WHERE id = :id";
+            $stmt = $this->conn->prepare($query);
+            $stmt->bindParam(":status", $cleanStatus);
+            $stmt->bindParam(":id", $id, PDO::PARAM_INT);
+            return $stmt->execute();
+        }
+
+        foreach ($this->tableRoleMap as $table => $roleDisplay) {
+            $query = "UPDATE `{$table}` SET status = :status WHERE id = :id";
+            $stmt = $this->conn->prepare($query);
+            $stmt->bindParam(":status", $cleanStatus);
+            $stmt->bindParam(":id", $id, PDO::PARAM_INT);
+            $stmt->execute();
+            if ($stmt->rowCount() > 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

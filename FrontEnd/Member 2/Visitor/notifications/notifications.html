@@ -4,8 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Notifications | UniGuard Security</title>
+  <script>window.location.replace('../dashboard/dashboard.html');</script>
   <link rel="stylesheet" href="../../shared/base.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="../visitor-notifications.css">
 </head>
 <body>
   <div class="app-shell">
@@ -26,8 +29,7 @@
       <a href="../registerVisitor/registerVisitor.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span>Register Visitor</span></a>
       <a href="../visitorPass/visitorPass.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h5M14 14h4"/></svg><span>Visitor Pass</span></a>
       <a href="../approvalStatus/approvalStatus.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg><span>Approval Status</span></a>
-      <!--<a href="../notifications/notifications.html" class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Notifications</span></a>
-      <a href="../profile/profile.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Profile</span></a>-->
+      <a href="../notifications/notifications.html" class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Notifications</span></a>
     </nav>
     <div class="sidebar-logout">
       <button class="btn-logout" type="button" data-logout><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span>Logout</span></button>
@@ -121,36 +123,10 @@
             </div>
           </div>
           <div class="notif-panel-list" id="notifList">
-              <div class="notif-panel-item" data-category="approval" style="align-items:flex-start;">
-                <span class="dot" style="background:#16a34a"></span>
-                <div style="flex:1;"><p>Your visitor pass for Jul 22 has been approved.</p><span>5 minutes ago</span></div>
-                <button class="icon-btn" title="Mark as read" data-mark-read><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M20 6 9 17l-5-5"/></svg></button>
-              </div>
-              <div class="notif-panel-item" data-category="system" style="align-items:flex-start;">
-                <span class="dot" style="background:#2563eb"></span>
-                <div style="flex:1;"><p>New security guideline published for campus visitors.</p><span>1 hour ago</span></div>
-                <button class="icon-btn" title="Mark as read" data-mark-read><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M20 6 9 17l-5-5"/></svg></button>
-              </div>
-              <div class="notif-panel-item" data-category="system" style="align-items:flex-start;">
-                <span class="dot" style="background:#f59e0b"></span>
-                <div style="flex:1;"><p>Reminder: bring a valid NIC/Passport for verification.</p><span>Yesterday</span></div>
-                <button class="icon-btn" title="Mark as read" data-mark-read><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M20 6 9 17l-5-5"/></svg></button>
-              </div>
-              <div class="notif-panel-item" data-category="approval" style="align-items:flex-start;">
-                <span class="dot" style="background:#ef4444"></span>
-                <div style="flex:1;"><p>Your request REQ-0219 was rejected by University Management.</p><span>3 days ago</span></div>
-                <button class="icon-btn" title="Mark as read" data-mark-read><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M20 6 9 17l-5-5"/></svg></button>
-              </div>
-              <div class="notif-panel-item" data-category="event" style="align-items:flex-start;">
-                <span class="dot" style="background:#2563eb"></span>
-                <div style="flex:1;"><p>Campus event 'Research Symposium 2026' is open for visitor registration.</p><span>5 days ago</span></div>
-                <button class="icon-btn" title="Mark as read" data-mark-read><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M20 6 9 17l-5-5"/></svg></button>
-              </div>
-              <div class="notif-panel-item" data-category="approval" style="align-items:flex-start;">
-                <span class="dot" style="background:#16a34a"></span>
-                <div style="flex:1;"><p>Your vehicle pass request has been approved.</p><span>1 week ago</span></div>
-                <button class="icon-btn" title="Mark as read" data-mark-read><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M20 6 9 17l-5-5"/></svg></button>
-              </div>
+            <div style="text-align:center; padding:32px; color:#94a3b8;">
+              <i class="fa-solid fa-spinner fa-spin" style="font-size:24px; margin-bottom:8px; display:block;"></i>
+              Loading notifications...
+            </div>
           </div>
           <div class="empty-state" id="notifEmptyState" style="display:none;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="46" height="46"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -165,7 +141,9 @@
   </footer>
     </div>
   </div>
+  <script src="../../../auth.js"></script>
   <script src="../../shared/base.js"></script>
+  <script src="../visitor-notifications.js"></script>
 <script>
 
 function updateGreeting() {

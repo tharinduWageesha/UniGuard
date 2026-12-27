@@ -1,87 +1,275 @@
 /* ==========================================================
-   JSO — VEHICLE RECORDS LOG
-   Manages rendering, filtering, and searching vehicle entry/exit history.
+   JSO — VEHICLE RECORDS LOG (REAL-TIME DATABASE)
+   Compact, paginated gate movement log backed by `gate_logs`.
+   Defaults to showing the past 7 days of logs.
    ========================================================== */
 
-const INITIAL_VEHICLE_RECORDS = [
-  { datetime: "2026-07-30 09:45 PM", plate: "WP CAD-1092", owner: "Dr. A. Pathirana", category: "Staff Vehicle", gate: "Main Gate", action: "Exit" },
-  { datetime: "2026-07-30 09:10 PM", plate: "CAB-4829", owner: "Prof. K. Samarasinghe", category: "Staff Vehicle", gate: "Main Gate", action: "Entry" },
-  { datetime: "2026-07-30 08:30 PM", plate: "NC ND-8832", owner: "UCSC Official Van", category: "University Vehicle", gate: "Rear Gate", action: "Entry" },
-  { datetime: "2026-07-30 07:15 PM", plate: "WP CAD-1092", owner: "Dr. A. Pathirana", category: "Staff Vehicle", gate: "Main Gate", action: "Entry" },
-  { datetime: "2026-07-30 04:20 PM", plate: "SP BCF-5021", owner: "Supply Express (Delivery)", category: "Visitor / Delivery", gate: "Main Gate", action: "Exit" },
-  { datetime: "2026-07-30 02:05 PM", plate: "SP BCF-5021", owner: "Supply Express (Delivery)", category: "Visitor / Delivery", gate: "Main Gate", action: "Entry" },
-  { datetime: "2026-07-30 08:00 AM", plate: "CAB-4829", owner: "Prof. K. Samarasinghe", category: "Staff Vehicle", gate: "Main Gate", action: "Entry" },
-];
+const API_BASE = "/Uniguard/BackEnd/index.php";
+const PAGE_SIZE = 10;
 
-let recordsData = [...INITIAL_VEHICLE_RECORDS];
+let recordsData = [];
+let activeAction = "ALL";
+let currentPage = 1;
 
-function updateStats(filteredData) {
-  const total = filteredData.length;
-  const entries = filteredData.filter(r => r.action === "Entry").length;
-  const exits = filteredData.filter(r => r.action === "Exit").length;
+async function loadVehicleRecords() {
+  try {
+    const res = await fetch(`${API_BASE}?action=get_gate_logs&verification_type=ALL_VEHICLES&all_history=1&limit=150`);
+    const json = await res.json();
 
-  document.getElementById("statTotalLogs").innerText = total;
-  document.getElementById("statTotalEntries").innerText = entries;
-  document.getElementById("statTotalExits").innerText = exits;
+    if (res.ok && json.status === "success" && Array.isArray(json.data)) {
+      recordsData = json.data.map(mapGateLogRow);
+    } else {
+      recordsData = [];
+    }
+  } catch (err) {
+    console.error("Failed to load vehicle records from database:", err);
+  }
+  renderVehicleLogs();
 }
 
-function renderRecordsTable() {
-  const actionValue = document.getElementById("actionFilter").value;
-  const categoryValue = document.getElementById("categoryFilter").value;
-  const searchQuery = document.getElementById("globalSearchInput").value.trim().toLowerCase();
+function mapGateLogRow(row) {
+  const vType = String(row.verification_type || "").toUpperCase();
+  let category = "Registered Vehicle";
+  let shortCategory = "Registered";
+  if (vType.includes("NIGHT")) {
+    category = "Night Pass Vehicle";
+    shortCategory = "Night Pass";
+  } else if (vType.includes("VISITOR")) {
+    category = "Visitor Vehicle";
+    shortCategory = "Visitor";
+  }
 
-  const filtered = recordsData.filter((item) => {
-    const matchesAction = actionValue === "ALL" || item.action === actionValue;
+  const rawAction = String(row.movement_type || row.action || "ENTRY").toUpperCase();
+  const action = rawAction.includes("EXIT") || rawAction.includes("OUT") ? "Exit" : "Entry";
+
+  let dateLabel = "Recent";
+  let timeLabel = "--";
+  let fullDt = row.created_at || "--";
+  let timestampMs = 0;
+
+  if (row.created_at) {
+    const dt = new Date(String(row.created_at).replace(" ", "T"));
+    if (!isNaN(dt.getTime())) {
+      timestampMs = dt.getTime();
+      const today = new Date();
+      const yesterday = new Date();
+      yesterday.setDate(today.getDate() - 1);
+
+      if (dt.toDateString() === today.toDateString()) {
+        dateLabel = "Today";
+      } else if (dt.toDateString() === yesterday.toDateString()) {
+        dateLabel = "Yesterday";
+      } else {
+        dateLabel = dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+      }
+
+      timeLabel = dt.toLocaleTimeString("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
+      fullDt = `${dateLabel} ${timeLabel}`;
+    }
+  }
+
+  return {
+    id: row.id,
+    timestampMs: timestampMs,
+    dateLabel: dateLabel,
+    timeLabel: timeLabel,
+    datetime: fullDt,
+    plate: row.identifier || "--",
+    owner: row.person_name || "Registered Holder",
+    category: category,
+    shortCategory: shortCategory,
+    gate: row.gate_name || "Main Gate",
+    action: action,
+    officer: row.officer_name || ""
+  };
+}
+
+window.setActionFilter = function(actionVal) {
+  activeAction = actionVal || "ALL";
+  currentPage = 1;
+  document.querySelectorAll(".vr-tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-action-tab") === activeAction);
+  });
+  renderVehicleLogs();
+};
+
+function updateStats(allMatchedWithoutAction) {
+  const total = allMatchedWithoutAction.length;
+  const entries = allMatchedWithoutAction.filter((r) => r.action === "Entry").length;
+  const exits = allMatchedWithoutAction.filter((r) => r.action === "Exit").length;
+
+  const totalEl = document.getElementById("statTotalLogs");
+  const entriesEl = document.getElementById("statTotalEntries");
+  const exitsEl = document.getElementById("statTotalExits");
+
+  if (totalEl) totalEl.innerText = total;
+  if (entriesEl) entriesEl.innerText = entries;
+  if (exitsEl) exitsEl.innerText = exits;
+}
+
+function renderVehicleLogs() {
+  const categoryValue = document.getElementById("categoryFilter")?.value || "ALL";
+  const rangeValue = document.getElementById("dateRangeFilter")?.value || "7";
+  const searchQuery = (document.getElementById("vehicleSearchInput")?.value || "").trim().toLowerCase();
+
+  // Compute cutoff timestamp for past N days
+  let cutoffMs = 0;
+  if (rangeValue !== "ALL") {
+    const days = parseInt(rangeValue, 10) || 7;
+    const cutoffDate = new Date();
+    cutoffDate.setHours(0, 0, 0, 0);
+    cutoffDate.setDate(cutoffDate.getDate() - (days - 1));
+    cutoffMs = cutoffDate.getTime();
+  }
+
+  const resetBtn = document.getElementById("resetFiltersBtn");
+  if (resetBtn) {
+    const hasFilters = activeAction !== "ALL" || categoryValue !== "ALL" || rangeValue !== "7" || searchQuery !== "";
+    resetBtn.style.display = hasFilters ? "inline-block" : "none";
+  }
+
+  const baseFiltered = recordsData.filter((item) => {
+    const matchesDate = cutoffMs === 0 || (item.timestampMs && item.timestampMs >= cutoffMs);
     const matchesCategory = categoryValue === "ALL" || item.category === categoryValue;
     const matchesSearch =
       !searchQuery ||
       item.plate.toLowerCase().includes(searchQuery) ||
       item.owner.toLowerCase().includes(searchQuery) ||
-      item.gate.toLowerCase().includes(searchQuery);
-
-    return matchesAction && matchesCategory && matchesSearch;
+      item.gate.toLowerCase().includes(searchQuery) ||
+      item.category.toLowerCase().includes(searchQuery) ||
+      item.datetime.toLowerCase().includes(searchQuery);
+    return matchesDate && matchesCategory && matchesSearch;
   });
 
-  const tbody = document.getElementById("recordsTableBody");
-  const noRecordsMsg = document.getElementById("noRecordsMsg");
+  updateStats(baseFiltered);
+
+  const filtered = baseFiltered.filter(
+    (item) => activeAction === "ALL" || item.action === activeAction
+  );
+
+  const listEl = document.getElementById("vehicleLogList");
+  const pagerEl = document.getElementById("vrPagination");
+  if (!listEl) return;
 
   if (filtered.length === 0) {
-    tbody.innerHTML = "";
-    noRecordsMsg.style.display = "block";
-  } else {
-    noRecordsMsg.style.display = "none";
-    tbody.innerHTML = filtered
-      .map(
-        (row) => `
-        <tr>
-          <td>${row.datetime}</td>
-          <td><strong>${row.plate}</strong></td>
-          <td>${row.owner}</td>
-          <td>${row.category}</td>
-          <td>${row.gate}</td>
-          <td><span class="status-pill ${row.action === "Entry" ? "active" : "expired"}">${row.action}</span></td>
-        </tr>`
-      )
-      .join("");
+    const rangeLabel = rangeValue === "ALL" ? "the selected filters" : `the past ${rangeValue} ${rangeValue === "1" ? "day" : "days"}`;
+    listEl.innerHTML = `<div class="vr-empty">No vehicle movements recorded in ${rangeLabel}.</div>`;
+    if (pagerEl) pagerEl.style.display = "none";
+    return;
   }
 
-  updateStats(filtered);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+
+  const startIdx = (currentPage - 1) * PAGE_SIZE;
+  const pageSlice = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+  let lastDate = null;
+  const htmlParts = [];
+
+  pageSlice.forEach((row) => {
+    if (row.dateLabel !== lastDate) {
+      lastDate = row.dateLabel;
+      htmlParts.push(`<div class="vr-date-group">${escapeHtml(row.dateLabel)}</div>`);
+    }
+
+    const isEntry = row.action === "Entry";
+    const dirClass = isEntry ? "entry" : "exit";
+
+    htmlParts.push(`
+      <div class="vr-row">
+        <span class="vr-dir-icon ${dirClass}" title="${escapeHtml(row.action)}">
+          <i class="fa-solid ${isEntry ? "fa-arrow-right-to-bracket" : "fa-arrow-right-from-bracket"}"></i>
+        </span>
+        <span class="vr-plate">${escapeHtml(row.plate)}</span>
+        <div class="vr-details">
+          <span class="vr-owner">${escapeHtml(row.owner)}</span>
+          <span class="vr-meta">${escapeHtml(row.shortCategory)} &middot; ${escapeHtml(row.gate)}</span>
+        </div>
+        <div class="vr-right">
+          <span class="vr-time">${escapeHtml(row.timeLabel)}</span>
+          <span class="vr-action-tag ${dirClass}">${escapeHtml(row.action)}</span>
+        </div>
+      </div>
+    `);
+  });
+
+  listEl.innerHTML = htmlParts.join("");
+
+  if (typeof ugRenderIcons === "function") {
+    ugRenderIcons(listEl);
+  }
+
+  if (pagerEl) {
+    pagerEl.style.display = filtered.length > PAGE_SIZE ? "flex" : "none";
+    const infoEl = document.getElementById("vrPageInfo");
+    const prevBtn = document.getElementById("vrPrevBtn");
+    const nextBtn = document.getElementById("vrNextBtn");
+
+    const endIdx = Math.min(startIdx + PAGE_SIZE, filtered.length);
+    if (infoEl) infoEl.textContent = `Showing ${startIdx + 1}–${endIdx} of ${filtered.length}`;
+    if (prevBtn) prevBtn.disabled = currentPage <= 1;
+    if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+  }
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  renderRecordsTable();
+  loadVehicleRecords();
+  setInterval(loadVehicleRecords, 15000);
 
-  // Filter Listeners
-  document.getElementById("actionFilter").addEventListener("change", renderRecordsTable);
-  document.getElementById("categoryFilter").addEventListener("change", renderRecordsTable);
-  document.getElementById("globalSearchInput").addEventListener("input", renderRecordsTable);
+  document.getElementById("dateRangeFilter")?.addEventListener("change", () => {
+    currentPage = 1;
+    renderVehicleLogs();
+  });
 
-  // Reset Filters
-  document.getElementById("resetFiltersBtn").addEventListener("click", () => {
-    document.getElementById("actionFilter").value = "ALL";
-    document.getElementById("categoryFilter").value = "ALL";
-    document.getElementById("globalSearchInput").value = "";
-    renderRecordsTable();
+  document.getElementById("categoryFilter")?.addEventListener("change", () => {
+    currentPage = 1;
+    renderVehicleLogs();
+  });
+
+  document.getElementById("vehicleSearchInput")?.addEventListener("input", () => {
+    currentPage = 1;
+    renderVehicleLogs();
+  });
+
+  document.getElementById("resetFiltersBtn")?.addEventListener("click", () => {
+    activeAction = "ALL";
+    currentPage = 1;
+    document.querySelectorAll(".vr-tab").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-action-tab") === "ALL");
+    });
+    const df = document.getElementById("dateRangeFilter");
+    const cf = document.getElementById("categoryFilter");
+    const vs = document.getElementById("vehicleSearchInput");
+    if (df) df.value = "7";
+    if (cf) cf.value = "ALL";
+    if (vs) vs.value = "";
+    renderVehicleLogs();
+  });
+
+  document.getElementById("vrPrevBtn")?.addEventListener("click", () => {
+    if (currentPage > 1) {
+      currentPage--;
+      renderVehicleLogs();
+    }
+  });
+
+  document.getElementById("vrNextBtn")?.addEventListener("click", () => {
+    currentPage++;
+    renderVehicleLogs();
   });
 });
 
@@ -90,86 +278,16 @@ function updateGreeting() {
   if (!elements.length) return;
   const hour = new Date().getHours();
   let greetingText = "Good morning";
-  if (hour >= 12 && hour < 17) {
-    greetingText = "Good afternoon";
-  } else if (hour >= 17) {
-    greetingText = "Good evening";
-  }
+  if (hour >= 12 && hour < 17) greetingText = "Good afternoon";
+  else if (hour >= 17) greetingText = "Good evening";
   elements.forEach((el) => {
-    const text = el.textContent || "";
-    const hasComma = text.trim().endsWith(",");
+    const hasComma = (el.textContent || "").trim().endsWith(",");
     el.textContent = greetingText + (hasComma ? "," : "");
   });
 }
 
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", updateGreeting); } else { updateGreeting(); } })();
-
-
-
-(function injectStatusStyle() {
-  if (document.getElementById("ug-status-style")) return;
-  const style = document.createElement("style");
-  style.id = "ug-status-style";
-  style.textContent = `
-    .welcome-greet { display: flex !important; align-items: center !important; gap: 0.6rem !important; flex-wrap: wrap !important; }
-    .officer-status-picker { display: inline-flex !important; align-items: center !important; gap: 6px !important; background: #ffffff !important; border: 1px solid #cbd5e1 !important; border-radius: 20px !important; padding: 3px 10px !important; margin-left: 6px !important; font-size: 0.78rem !important; font-weight: 600 !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important; transition: all 0.2s ease !important; cursor: pointer !important; }
-    .officer-status-picker:hover { border-color: #0088ff !important; box-shadow: 0 2px 5px rgba(0, 136, 255, 0.15) !important; }
-    .status-indicator-dot { width: 9px !important; height: 9px !important; border-radius: 50% !important; display: inline-block !important; flex-shrink: 0 !important; transition: background-color 0.25s ease, box-shadow 0.25s ease !important; }
-    .status-indicator-dot.active { background-color: #10b981 !important; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important; }
-    .status-indicator-dot.leave { background-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25) !important; }
-    .status-select { border: none !important; background: transparent !important; font-size: 0.78rem !important; font-weight: 700 !important; color: #1e293b !important; cursor: pointer !important; outline: none !important; font-family: inherit !important; padding-right: 2px !important; }
-    .status-select option { font-weight: 600 !important; color: #1e293b !important; background: #ffffff !important; }
-  `;
-  document.head.appendChild(style);
-})();
-
-function initOfficerStatus() {
-  const greetContainer = document.querySelector(".welcome-greet");
-  if (!greetContainer) return;
-
-  let picker = greetContainer.querySelector("[data-status-picker]");
-  if (!picker) {
-    picker = document.createElement("div");
-    picker.className = "officer-status-picker";
-    picker.setAttribute("data-status-picker", "");
-    picker.innerHTML = `
-      <span class="status-indicator-dot active" data-status-dot></span>
-      <select class="status-select" data-status-select title="Change your active status">
-        <option value="On Active">On Active</option>
-        <option value="On Leave">On Leave</option>
-      </select>
-    `;
-    greetContainer.appendChild(picker);
-  }
-
-  const select = picker.querySelector("[data-status-select]");
-  const dot = picker.querySelector("[data-status-dot]");
-  if (!select || !dot) return;
-
-  let roleKey = "uniguard_officer_status";
-  const pathStr = window.location.pathname.toLowerCase();
-  if (pathStr.includes("/cso/")) roleKey = "uniguard_status_CSO";
-  else if (pathStr.includes("/oic/")) roleKey = "uniguard_status_OIC";
-  else if (pathStr.includes("/jso/")) roleKey = "uniguard_status_JSO";
-
-  const savedStatus = localStorage.getItem(roleKey) || localStorage.getItem("uniguard_officer_status") || "On Active";
-  select.value = savedStatus;
-  updateDotClass(savedStatus);
-
-  function updateDotClass(val) {
-    if (val === "On Leave") {
-      dot.className = "status-indicator-dot leave";
-    } else {
-      dot.className = "status-indicator-dot active";
-    }
-  }
-
-  select.onchange = function () {
-    const val = select.value;
-    localStorage.setItem(roleKey, val);
-    localStorage.setItem("uniguard_officer_status", val);
-    updateDotClass(val);
-  };
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", updateGreeting);
+} else {
+  updateGreeting();
 }
-
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", initOfficerStatus); } else { initOfficerStatus(); } })();

@@ -1,7 +1,17 @@
+/* ==========================================================
+   OIC NIGHT VEHICLE ACCESS CONTROL CONTROLLER (REAL-TIME DB)
+   ========================================================== */
 
+let oicAssignedSector = "";
+let currentOicUser = null;
+let pendingNightPasses = [];
+let activeNightPasses = [];
+let activeReviewPass = null;
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
     initClock();
+    await initOicContext();
+    await loadNightVehicleData();
 });
 
 /* ==========================================
@@ -10,7 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
 function initClock() {
     updateGreeting();
     function updateClock() {
-    updateGreeting();
+        updateGreeting();
         const timeElem = document.getElementById("current-time");
         const dateElem = document.getElementById("current-date");
 
@@ -30,362 +40,363 @@ function initClock() {
 }
 
 /* ==========================================
-   2. NIGHT VEHICLE ENTRY & ACCESS REGISTRY
+   2. INITIALIZE OIC SECTOR CONTEXT
    ========================================== */
+async function initOicContext() {
+    try {
+        const res = await fetch("/Uniguard/BackEnd/index.php?action=get_logged_in_user");
+        const data = await res.json();
+        if (data && data.status === "success" && data.user) {
+            currentOicUser = data.user;
+            oicAssignedSector = data.user.assigned_sector || (data.user.meta_data ? data.user.meta_data.assigned_sector : "") || "";
+        }
+    } catch (e) {
+        console.warn("Could not fetch logged in OIC user, falling back to storage:", e);
+    }
 
-let activeReviewRequest = null;
+    if (!oicAssignedSector) {
+        try {
+            const stored = sessionStorage.getItem("user") || localStorage.getItem("user");
+            if (stored) {
+                const u = JSON.parse(stored);
+                currentOicUser = u;
+                oicAssignedSector = u.assigned_sector || (u.meta_data ? u.meta_data.assigned_sector : "") || "";
+            }
+        } catch (e) {}
+    }
 
-/**
- * Opens the OIC modal to review a night vehicle entry application.
- */
-function openReviewModal(reqId, applicant, category, plate, model, windowStr, reason) {
-    activeReviewRequest = { reqId, applicant, category, plate, model, windowStr, reason };
+    // Default sector if none found
+    if (!oicAssignedSector) {
+        oicAssignedSector = "Main Gate Complex";
+    }
 
-    document.getElementById("modalReqId").value = reqId;
-    document.getElementById("modalApplicant").innerText = applicant;
-    document.getElementById("modalCategory").innerText = category;
-    document.getElementById("modalPlate").innerText = plate;
-    document.getElementById("modalModel").innerText = model;
-    document.getElementById("modalWindow").innerText = windowStr;
-    document.getElementById("modalReason").innerText = reason;
+    // Update Header and Banner UI
+    const userRoleEl = document.querySelector(".user-role");
+    if (userRoleEl) {
+        userRoleEl.textContent = `OIC - ${oicAssignedSector.toUpperCase()}`;
+    }
+
+    const userNameEl = document.querySelector(".user-name");
+    if (userNameEl && currentOicUser) {
+        const name = `${currentOicUser.fname || ''} ${currentOicUser.lname || ''}`.trim() || currentOicUser.name || "Officer In Charge";
+        userNameEl.textContent = name;
+    }
+
+    const sectorSub = document.getElementById("oicSectorSub");
+    const sectorChipText = document.getElementById("oicSectorChipText");
+    if (sectorSub) {
+        sectorSub.textContent = `Review after-hours vehicle requests and manage approved night permits for ${oicAssignedSector}.`;
+    }
+    if (sectorChipText) {
+        sectorChipText.textContent = oicAssignedSector;
+    }
+}
+
+function switchNightTab(tab) {
+    const isPending = tab !== "active";
+    const btnP = document.getElementById("tabBtnPending");
+    const btnA = document.getElementById("tabBtnActive");
+    const panP = document.getElementById("tabPendingPanel");
+    const panA = document.getElementById("tabActivePanel");
+
+    if (btnP) btnP.classList.toggle("active", isPending);
+    if (btnA) btnA.classList.toggle("active", !isPending);
+    if (panP) panP.style.display = isPending ? "" : "none";
+    if (panA) panA.style.display = isPending ? "none" : "";
+}
+
+/* ==========================================
+   3. LOAD REAL NIGHT VEHICLE DATA & STATS
+   ========================================== */
+async function loadNightVehicleData() {
+    await Promise.all([
+        loadPendingNightRequests(),
+        loadActiveNightRegistry(),
+        loadNightStats()
+    ]);
+}
+
+async function loadPendingNightRequests() {
+    const tbody = document.getElementById("pendingRequestsBody");
+    if (!tbody) return;
+
+    try {
+        const url = `/Uniguard/BackEnd/index.php?action=get_vehicle_passes&pass_type=night&sector=${encodeURIComponent(oicAssignedSector)}&status=Pending`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (res.ok && data.status === "success" && Array.isArray(data.data)) {
+            pendingNightPasses = data.data;
+        } else {
+            pendingNightPasses = [];
+        }
+
+        renderPendingTable();
+    } catch (err) {
+        console.error("Error loading pending night requests:", err);
+        pendingNightPasses = [];
+        renderPendingTable();
+    }
+}
+
+function renderPendingTable() {
+    const tbody = document.getElementById("pendingRequestsBody");
+    if (!tbody) return;
+
+    if (pendingNightPasses.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="7" style="text-align:center; padding: 2.5rem; color: #94a3b8;">
+                    <i class="fa-solid fa-clipboard-check" style="font-size:2rem; margin-bottom:8px; display:block; color:#cbd5e1;"></i>
+                    No pending night vehicle access requests for <strong>${escapeHtml(oicAssignedSector)}</strong>.
+                </td>
+            </tr>`;
+        return;
+    }
+
+    tbody.innerHTML = pendingNightPasses.map(p => {
+        const role = capitalize(p.requester_role || "Student");
+        const isStudent = (p.requester_role || "").toLowerCase() === "student";
+        const idLabel = isStudent ? `Index: ${p.reg_staff_id || 'N/A'}` : `ID: ${p.reg_staff_id || 'N/A'}`;
+        const windowStr = formatWindow(p.night_start_time, p.night_end_time);
+
+        return `
+            <tr data-id="${p.id}">
+                <td><strong>${escapeHtml(p.pass_code)}</strong></td>
+                <td>
+                    <strong>${escapeHtml(p.requester_name)}</strong><br>
+                    <small class="priority-badge ${isStudent ? 'normal' : 'high'}" style="${!isStudent ? 'background:#e0e7ff; color:#3730a3;' : ''}">
+                        ${escapeHtml(role)}
+                    </small>
+                    <small class="text-muted" style="margin-left:4px;">${escapeHtml(idLabel)}</small>
+                </td>
+                <td>${escapeHtml(p.vehicle_type || 'Vehicle')}<br><small class="text-muted">Target: ${escapeHtml(p.sector || oicAssignedSector)}</small></td>
+                <td><strong style="letter-spacing: 1px; color:#1e3a8a;">${escapeHtml(p.vehicle_number)}</strong></td>
+                <td>${windowStr}</td>
+                <td>${escapeHtml(p.purpose || 'Night sector academic/administrative work')}</td>
+                <td>
+                    <div class="action-buttons">
+                        <button class="btn-primary btn-xs" onclick="openReviewModalById(${p.id})">
+                            <i class="fa-solid fa-magnifying-glass-check"></i> Review Request
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+async function loadActiveNightRegistry() {
+    const tbody = document.getElementById("activeRegistryBody");
+    if (!tbody) return;
+
+    try {
+        const url = `/Uniguard/BackEnd/index.php?action=get_vehicle_passes&pass_type=night&sector=${encodeURIComponent(oicAssignedSector)}&status=Approved`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (res.ok && data.status === "success" && Array.isArray(data.data)) {
+            activeNightPasses = data.data;
+        } else {
+            activeNightPasses = [];
+        }
+
+        renderActiveTable();
+    } catch (err) {
+        console.error("Error loading active night registry:", err);
+        activeNightPasses = [];
+        renderActiveTable();
+    }
+}
+
+function renderActiveTable() {
+    const tbody = document.getElementById("activeRegistryBody");
+    if (!tbody) return;
+
+    if (activeNightPasses.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="7" style="text-align:center; padding: 2.5rem; color: #94a3b8;">
+                    <i class="fa-solid fa-moon" style="font-size:2rem; margin-bottom:8px; display:block; color:#cbd5e1;"></i>
+                    No active night passes registered for <strong>${escapeHtml(oicAssignedSector)}</strong>.
+                </td>
+            </tr>`;
+        return;
+    }
+
+    tbody.innerHTML = activeNightPasses.map(p => {
+        const windowStr = formatWindow(p.night_start_time, p.night_end_time);
+        const role = capitalize(p.requester_role || "User");
+
+        return `
+            <tr>
+                <td><strong class="pass-code-tag">${escapeHtml(p.pass_code)}</strong></td>
+                <td><strong style="color: var(--primary-blue); font-size: 0.9rem;">${escapeHtml(p.vehicle_number)}</strong></td>
+                <td>${escapeHtml(p.vehicle_type || 'Vehicle')}</td>
+                <td><strong>${escapeHtml(p.requester_name)}</strong><br><small class="text-muted">${escapeHtml(role)}</small></td>
+                <td>${windowStr}</td>
+                <td><span class="status-pill completed"><i class="fa-solid fa-circle-check"></i> Approved & Active</span></td>
+                <td><span class="priority-badge normal"><i class="fa-solid fa-gate"></i> Gate Access Authorized</span></td>
+            </tr>
+        `;
+    }).join("");
+}
+
+async function loadNightStats() {
+    try {
+        const url = `/Uniguard/BackEnd/index.php?action=get_night_vehicle_stats&sector=${encodeURIComponent(oicAssignedSector)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (res.ok && data.status === "success" && data.data) {
+            const stats = data.data;
+            const pEl = document.getElementById("countPendingVehicles");
+            const aEl = document.getElementById("countActivePasses");
+            const rEl = document.getElementById("countRejectedVehicles");
+            const tabP = document.getElementById("tabBadgePending");
+            const tabA = document.getElementById("tabBadgeActive");
+
+            if (pEl) pEl.innerText = stats.pending ?? 0;
+            if (aEl) aEl.innerText = stats.active ?? 0;
+            if (rEl) rEl.innerText = stats.rejected ?? 0;
+            if (tabP) tabP.innerText = stats.pending ?? 0;
+            if (tabA) tabA.innerText = stats.active ?? 0;
+        }
+    } catch (err) {
+        console.error("Error loading night vehicle stats:", err);
+    }
+}
+
+/* ==========================================
+   4. REVIEW MODAL & DECISION HANDLING
+   ========================================== */
+function openReviewModalById(passId) {
+    const pass = pendingNightPasses.find(p => p.id == passId);
+    if (!pass) return;
+
+    activeReviewPass = pass;
+
+    document.getElementById("modalReqId").value = pass.id;
+    document.getElementById("modalApplicant").innerText = pass.requester_name || "Applicant";
+    document.getElementById("modalCategory").innerText = `${capitalize(pass.requester_role || "User")} (${pass.reg_staff_id || 'N/A'})`;
+    document.getElementById("modalPlate").innerText = pass.vehicle_number || "--";
+    document.getElementById("modalModel").innerText = `${pass.vehicle_type || 'Vehicle'} (Sector: ${pass.sector || oicAssignedSector})`;
+    document.getElementById("modalWindow").innerText = formatWindow(pass.night_start_time, pass.night_end_time);
+    const expEl = document.getElementById("modalExpiry");
+    if (expEl) expEl.innerText = `${pass.expire_date || 'Calculated on approval'} (Max 3 Days)`;
+    document.getElementById("modalReason").innerText = pass.purpose || "Night sector access";
     document.getElementById("modalOicRemarks").value = "";
     document.getElementById("modalDecisionSelect").value = "APPROVE";
 
     document.getElementById("reviewVehicleModal").classList.add("active");
 }
 
-/**
- * Closes the Night Access Review Modal.
- */
 function closeReviewModal() {
     const modal = document.getElementById("reviewVehicleModal");
     if (modal) modal.classList.remove("active");
+    activeReviewPass = null;
 }
 
-/**
- * Handles approval or rejection of night vehicle requests and syncs to Gate JSOs.
- */
-function submitVehicleDecision() {
+async function submitVehicleDecision() {
+    if (!activeReviewPass) return;
+
     const decision = document.getElementById("modalDecisionSelect").value;
     const remarks = document.getElementById("modalOicRemarks").value.trim();
-    const req = activeReviewRequest;
 
-    if (!req) return;
+    if (decision === "REJECT" && !remarks) {
+        alert("Please provide remarks/reason for rejecting this request.");
+        return;
+    }
 
-    const pendingRow = document.querySelector(`#pendingRequestsTable tr[data-id="${req.reqId}"]`);
+    const action = (decision === "APPROVE") ? "approve" : "reject";
 
-    if (decision === "APPROVE") {
-        // 1. Generate unique Night Pass ID
-        const passCode = "NP-" + Math.floor(1000 + Math.random() * 9000);
+    try {
+        const payload = {
+            pass_id: activeReviewPass.id,
+            review_action: action,
+            remarks: remarks || (action === "approve" ? `Approved by ${oicAssignedSector} OIC for night entry.` : "Night entry request declined.")
+        };
 
-        // 2. Remove from pending table
-        if (pendingRow) pendingRow.remove();
+        const res = await fetch("/Uniguard/BackEnd/index.php?action=review_vehicle_pass", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
 
-        // 3. Sync & Append directly to Active Registry Table (Visible to Gate JSOs)
-        const registryBody = document.getElementById("activeRegistryBody");
-        if (registryBody) {
-            const newRow = document.createElement("tr");
-            newRow.innerHTML = `
-        <td><strong class="pass-code-tag">${passCode}</strong></td>
-        <td><strong style="color: var(--primary-blue); font-size: 0.9rem;">${req.plate}</strong></td>
-        <td>${req.model}</td>
-        <td><strong>${req.applicant}</strong><br><small class="text-muted">${req.category}</small></td>
-        <td>${req.windowStr}</td>
-        <td><span class="status-pill completed"><i class="fa-solid fa-circle-check"></i> Approved & Active</span></td>
-        <td><span class="priority-badge normal"><i class="fa-solid fa-gate"></i> Gate Access Authorized</span></td>
-      `;
-            registryBody.prepend(newRow);
+        const data = await res.json();
+
+        if (res.ok && data.status === "success") {
+            closeReviewModal();
+            alert(data.message || (action === "approve" 
+                ? `NIGHT VEHICLE PASS APPROVED!\nPass Code [${activeReviewPass.pass_code}] issued for ${activeReviewPass.vehicle_number}.\nThe Gate JSO barcode scanner registry has been updated.`
+                : `Night access request for ${activeReviewPass.vehicle_number} has been rejected.`));
+            await loadNightVehicleData();
+        } else {
+            alert(data.message || "Failed to process decision. Please try again.");
         }
-
-        // Update Counters
-        adjustVehicleCounters(-1, 1, 0);
-
-        alert(`NIGHT VEHICLE PASS APPROVED!\n\nPass Code [${passCode}] issued for ${req.plate}.\nThe vehicle registry has been updated. Gate JSOs can now verify entry for ${req.applicant}.`);
-
-    } else {
-        // Rejection Flow
-        if (!remarks) {
-            alert("Please provide a reason/remark for rejecting this request.");
-            return;
-        }
-
-        if (pendingRow) pendingRow.remove();
-
-        // Update Counters
-        adjustVehicleCounters(-1, 0, 1);
-
-        alert(`REQUEST REJECTED:\nApplication for ${req.plate} was declined. Notification sent to ${req.applicant}.`);
-    }
-
-    closeReviewModal();
-}
-
-/**
- * Helper to dynamically update Night Access counter statistics.
- */
-function adjustVehicleCounters(pendingDelta, activeDelta, rejectedDelta) {
-    const pendingElem = document.getElementById("countPendingVehicles");
-    const activeElem = document.getElementById("countActivePasses");
-    const rejectedElem = document.getElementById("countRejectedVehicles");
-
-    if (pendingElem && pendingDelta !== 0) {
-        pendingElem.innerText = Math.max(0, parseInt(pendingElem.innerText || "0") + pendingDelta);
-    }
-    if (activeElem && activeDelta !== 0) {
-        activeElem.innerText = Math.max(0, parseInt(activeElem.innerText || "0") + activeDelta);
-    }
-    if (rejectedElem && rejectedDelta !== 0) {
-        rejectedElem.innerText = Math.max(0, parseInt(rejectedElem.innerText || "0") + rejectedDelta);
+    } catch (err) {
+        console.error("Error submitting vehicle decision:", err);
+        alert("Network error. Please try again.");
     }
 }
 
-/**
- * Search filter for Night Vehicle Request & Registry tables
- */
+/* ==========================================
+   5. SEARCH / FILTER & HELPERS
+   ========================================== */
 function filterNightVehicleTables() {
-    const query = document.getElementById("searchVehicleReq").value.toLowerCase();
+    const query = (document.getElementById("searchVehicleReq")?.value || "").toLowerCase().trim();
 
     const pendingRows = document.querySelectorAll("#pendingRequestsTable tbody tr");
-    pendingRows.forEach((row) => {
+    pendingRows.forEach(row => {
         row.style.display = row.innerText.toLowerCase().includes(query) ? "" : "none";
     });
 
     const registryRows = document.querySelectorAll("#activeNightRegistryTable tbody tr");
-    registryRows.forEach((row) => {
+    registryRows.forEach(row => {
         row.style.display = row.innerText.toLowerCase().includes(query) ? "" : "none";
     });
 }
 
-/* ==========================================
-   3. CSO DIRECTIVES & GOVERNANCE
-   ========================================== */
-function acknowledgeDirective(directiveId, btnElement) {
-    const confirmed = confirm(`Are you sure you want to acknowledge directive ${directiveId}?`);
-    if (!confirmed) return;
-
-    if (btnElement) {
-        const row = btnElement.closest("tr");
-        const statusPill = row ? row.querySelector(".status-pill") : null;
-
-        if (statusPill) {
-            statusPill.className = "status-pill in-progress";
-            statusPill.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Acknowledged`;
-        }
-
-        btnElement.className = "btn-secondary btn-xs";
-        btnElement.disabled = true;
-        btnElement.innerHTML = "In Progress";
-    }
-
-    alert(`Directive ${directiveId} updated to 'In Progress'. CSO notified.`);
-}
-
-/* ==========================================
-   4. INCIDENT REVIEW & ESCALATION
-   ========================================== */
-function escalateToCSO(incidentId, title) {
-    const confirmAction = confirm(
-        `CONFIRM ESCALATION:\n\nDo you want to immediately dispatch '${title}' (${incidentId}) to Chief Security Susantha De Silva?`
-    );
-
-    if (!confirmAction) return;
-
-    const row = document.querySelector(`tr[data-id="${incidentId}"]`);
-    if (row) {
-        const statusPill = row.querySelector(".status-pill");
-        const actionsCell = row.cells[6];
-
-        if (statusPill) {
-            statusPill.className = "status-pill pending";
-            statusPill.style.background = "#fee2e2";
-            statusPill.style.color = "#b91c1c";
-            statusPill.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Escalated to CSO`;
-        }
-
-        if (actionsCell) {
-            actionsCell.innerHTML = `<button class="btn-secondary btn-xs" disabled><i class="fa-solid fa-shield-cat"></i> Escalated</button>`;
-        }
-    }
-
-    alert(`Incident ${incidentId} successfully escalated to Chief Security Officer.`);
-}
-
-function openJsoModal(incidentId, jsoName) {
-    const modal = document.getElementById("jsoModal");
-    if (!modal) return;
-
-    document.getElementById("modalIncidentId").value = incidentId;
-    document.getElementById("modalJsoName").value = jsoName;
-    document.getElementById("modalJsoFeedback").value = "";
-
-    modal.classList.add("active");
-}
-
-function closeJsoModal() {
-    const modal = document.getElementById("jsoModal");
-    if (modal) modal.classList.remove("active");
-}
-
-function submitJsoFeedback() {
-    const incidentId = document.getElementById("modalIncidentId").value;
-    const jsoName = document.getElementById("modalJsoName").value;
-    const status = document.getElementById("modalStatusSelect").value;
-    const feedback = document.getElementById("modalJsoFeedback").value;
-
-    if (!feedback.trim()) {
-        alert("Please enter status notes or instructions for the JSO.");
-        return;
-    }
-
-    const row = document.querySelector(`tr[data-id="${incidentId}"]`);
-    if (row) {
-        const statusPill = row.querySelector(".status-pill");
-        const actionsCell = row.cells[6];
-
-        if (statusPill) {
-            statusPill.className = "status-pill completed";
-            statusPill.innerHTML = `<i class="fa-solid fa-check"></i> ${status} & Informed`;
-        }
-
-        if (actionsCell) {
-            actionsCell.innerHTML = `<button class="btn-secondary btn-xs" disabled><i class="fa-solid fa-circle-check"></i> Feedback Sent</button>`;
-        }
-    }
-
-    closeJsoModal();
-    alert(`Status update successfully transmitted to ${jsoName}.`);
-}
-
-/* ==========================================
-   5. VISITOR MANAGEMENT & PASS GENERATION
-   ========================================== */
-let currentGeneratingRequestId = null;
-
-function generateVisitorPass(reqId, name, nic, dept, date, email) {
-    currentGeneratingRequestId = reqId;
-    const randomBarcode = "VIS-" + Math.floor(100000 + Math.random() * 900000);
-
-    document.getElementById("passVisitorName").innerText = name;
-    document.getElementById("passNic").innerText = nic;
-    document.getElementById("passDept").innerText = dept;
-    document.getElementById("passDate").innerText = date;
-    document.getElementById("passBarcodeCode").innerText = randomBarcode;
-    document.getElementById("passEmailInput").value = email;
-
+function formatWindow(start, end) {
+    if (!start && !end) return "Overnight (20:00 - 06:00)";
     try {
-        if (typeof JsBarcode !== "undefined") {
-            JsBarcode("#barcodeCanvas", randomBarcode, {
-                format: "CODE128",
-                lineColor: "#0f172a",
-                width: 2,
-                height: 50,
-                displayValue: false
-            });
-        }
-    } catch (err) {
-        console.error("Barcode generation error:", err);
+        const startDate = start ? start.split(" ")[0] : "";
+        const startTime = start ? start.split(" ")[1].substring(0, 5) : "20:00";
+        const endTime = end ? end.split(" ")[1].substring(0, 5) : "06:00";
+        return `${startDate}<br><small class="text-muted">${startTime} - ${endTime}</small>`;
+    } catch (e) {
+        return `${start || ''} - ${end || ''}`;
     }
-
-    document.getElementById("passModal").classList.add("active");
 }
 
-function closePassModal() {
-    const modal = document.getElementById("passModal");
-    if (modal) modal.classList.remove("active");
+function capitalize(s) {
+    if (!s) return "";
+    return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-document.querySelector('.sidebar-footer .btn-logout').addEventListener('click', function() {
-    // Clear session storage or tokens here if needed
-    // localStorage.removeItem('token');
-    
-    window.location.href = '../loginPage.html';
-});
+function escapeHtml(str) {
+    if (!str) return "";
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
 
 function updateGreeting() {
-  const elements = document.querySelectorAll(".welcome-hi");
-  if (!elements.length) return;
-  const hour = new Date().getHours();
-  let greetingText = "Good morning";
-  if (hour >= 12 && hour < 17) {
-    greetingText = "Good afternoon";
-  } else if (hour >= 17) {
-    greetingText = "Good evening";
-  }
-  elements.forEach((el) => {
-    const text = el.textContent || "";
-    const hasComma = text.trim().endsWith(",");
-    el.textContent = greetingText + (hasComma ? "," : "");
-  });
-}
-
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", updateGreeting); } else { updateGreeting(); } })();
-
-
-
-(function injectStatusStyle() {
-  if (document.getElementById("ug-status-style")) return;
-  const style = document.createElement("style");
-  style.id = "ug-status-style";
-  style.textContent = `
-    .welcome-greet { display: flex !important; align-items: center !important; gap: 0.6rem !important; flex-wrap: wrap !important; }
-    .officer-status-picker { display: inline-flex !important; align-items: center !important; gap: 6px !important; background: #ffffff !important; border: 1px solid #cbd5e1 !important; border-radius: 20px !important; padding: 3px 10px !important; margin-left: 6px !important; font-size: 0.78rem !important; font-weight: 600 !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important; transition: all 0.2s ease !important; cursor: pointer !important; }
-    .officer-status-picker:hover { border-color: #0088ff !important; box-shadow: 0 2px 5px rgba(0, 136, 255, 0.15) !important; }
-    .status-indicator-dot { width: 9px !important; height: 9px !important; border-radius: 50% !important; display: inline-block !important; flex-shrink: 0 !important; transition: background-color 0.25s ease, box-shadow 0.25s ease !important; }
-    .status-indicator-dot.active { background-color: #10b981 !important; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important; }
-    .status-indicator-dot.leave { background-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25) !important; }
-    .status-select { border: none !important; background: transparent !important; font-size: 0.78rem !important; font-weight: 700 !important; color: #1e293b !important; cursor: pointer !important; outline: none !important; font-family: inherit !important; padding-right: 2px !important; }
-    .status-select option { font-weight: 600 !important; color: #1e293b !important; background: #ffffff !important; }
-  `;
-  document.head.appendChild(style);
-})();
-
-function initOfficerStatus() {
-  const greetContainer = document.querySelector(".welcome-greet");
-  if (!greetContainer) return;
-
-  let picker = greetContainer.querySelector("[data-status-picker]");
-  if (!picker) {
-    picker = document.createElement("div");
-    picker.className = "officer-status-picker";
-    picker.setAttribute("data-status-picker", "");
-    picker.innerHTML = `
-      <span class="status-indicator-dot active" data-status-dot></span>
-      <select class="status-select" data-status-select title="Change your active status">
-        <option value="On Active">On Active</option>
-        <option value="On Leave">On Leave</option>
-      </select>
-    `;
-    greetContainer.appendChild(picker);
-  }
-
-  const select = picker.querySelector("[data-status-select]");
-  const dot = picker.querySelector("[data-status-dot]");
-  if (!select || !dot) return;
-
-  let roleKey = "uniguard_officer_status";
-  const pathStr = window.location.pathname.toLowerCase();
-  if (pathStr.includes("/cso/")) roleKey = "uniguard_status_CSO";
-  else if (pathStr.includes("/oic/")) roleKey = "uniguard_status_OIC";
-  else if (pathStr.includes("/jso/")) roleKey = "uniguard_status_JSO";
-
-  const savedStatus = localStorage.getItem(roleKey) || localStorage.getItem("uniguard_officer_status") || "On Active";
-  select.value = savedStatus;
-  updateDotClass(savedStatus);
-
-  function updateDotClass(val) {
-    if (val === "On Leave") {
-      dot.className = "status-indicator-dot leave";
-    } else {
-      dot.className = "status-indicator-dot active";
+    const elements = document.querySelectorAll(".welcome-hi");
+    if (!elements.length) return;
+    const hour = new Date().getHours();
+    let greetingText = "Good morning";
+    if (hour >= 12 && hour < 17) {
+        greetingText = "Good afternoon";
+    } else if (hour >= 17) {
+        greetingText = "Good evening";
     }
-  }
-
-  select.onchange = function () {
-    const val = select.value;
-    localStorage.setItem(roleKey, val);
-    localStorage.setItem("uniguard_officer_status", val);
-    updateDotClass(val);
-  };
+    elements.forEach((el) => {
+        const text = el.textContent || "";
+        const hasComma = text.trim().endsWith(",");
+        el.textContent = greetingText + (hasComma ? "," : "");
+    });
 }
-
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", initOfficerStatus); } else { initOfficerStatus(); } })();

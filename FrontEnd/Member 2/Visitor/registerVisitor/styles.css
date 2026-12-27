@@ -107,3 +107,40 @@
   font-weight:800;
   color:var(--color-primary);
 }
+
+/* ======================================================
+   FORM VALIDATION STYLES
+   ====================================================== */
+.form-group.invalid input,
+.form-group.invalid select,
+.form-group.invalid textarea {
+  border-color: #ef4444 !important;
+  background-color: #fffafb !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14) !important;
+}
+
+.form-group.valid input:focus,
+.form-group.valid select:focus,
+.form-group.valid textarea:focus {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+}
+
+.form-group .field-error {
+  display: none;
+  font-size: 11.5px;
+  color: #dc2626;
+  font-weight: 600;
+  margin-top: 4px;
+  line-height: 1.3;
+}
+
+.form-group.invalid .field-error {
+  display: block !important;
+  animation: fadeInError 0.2s ease-in-out;
+}
+
+@keyframes fadeInError {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}

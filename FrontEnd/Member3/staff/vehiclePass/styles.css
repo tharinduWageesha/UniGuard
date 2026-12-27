@@ -1097,3 +1097,36 @@ body {
     font-size: 1.8rem;
     color: #cbd5e1;
 }
+
+.pass-barcode-container {
+    background: #ffffff;
+    border-top: 1px dashed var(--border-color);
+    border-bottom: 1px dashed var(--border-color);
+    padding: 1rem;
+    text-align: center;
+}
+
+.pass-barcode-container canvas {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+}
+
+.pass-barcode-code {
+    font-family: monospace;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #1e293b;
+    margin-top: 6px;
+}
+
+.pass-card-actions {
+    padding: 0.85rem 1.25rem;
+    background: #f8fafc;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    align-items: center;
+}

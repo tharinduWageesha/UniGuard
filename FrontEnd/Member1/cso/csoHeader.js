@@ -3,7 +3,43 @@
  * Fetches real logged-in CSO user data from database/session, populates greeting, real name, profile picture (or icon fallback), live clock, and dashboard stats.
  */
 
-// Immediate Live Clock Initialization (Runs independently without waiting for APIs)
+// Anti-jitter styling injection for smooth live clock across all CSO views
+(function injectClockStyles() {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById('ug-clock-anti-jitter-style')) return;
+  const style = document.createElement('style');
+  style.id = 'ug-clock-anti-jitter-style';
+  style.textContent = `
+    .time-display {
+      min-width: 140px !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: flex-end !important;
+      justify-content: center !important;
+      text-align: right !important;
+      user-select: none !important;
+    }
+    .time-display .time-text,
+    #current-time {
+      font-variant-numeric: tabular-nums !important;
+      font-feature-settings: "tnum" 1 !important;
+      white-space: nowrap !important;
+      display: inline-block !important;
+      font-family: inherit !important;
+    }
+    .time-display .date-text,
+    #current-date {
+      font-variant-numeric: tabular-nums !important;
+      font-feature-settings: "tnum" 1 !important;
+      white-space: nowrap !important;
+      display: inline-block !important;
+      font-family: inherit !important;
+    }
+  `;
+  document.head ? document.head.appendChild(style) : document.addEventListener('DOMContentLoaded', () => document.head.appendChild(style));
+})();
+
+// Immediate Live Clock Initialization (Single Source of Truth, Zero Jitter)
 function initLiveClock() {
   function update() {
     const timeElem = document.getElementById('current-time');
@@ -15,14 +51,19 @@ function initLiveClock() {
     const options = { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' };
     const dateStr = now.toLocaleDateString('en-US', options).toUpperCase();
 
-    if (timeElem) timeElem.textContent = timeStr;
-    if (dateElem) dateElem.textContent = dateStr;
+    if (timeElem && timeElem.textContent !== timeStr) {
+      timeElem.textContent = timeStr;
+    }
+    if (dateElem && dateElem.textContent !== dateStr) {
+      dateElem.textContent = dateStr;
+    }
   }
 
   update();
-  if (!window.__ug_clock_interval) {
-    window.__ug_clock_interval = setInterval(update, 1000);
+  if (window.__ug_clock_interval) {
+    clearInterval(window.__ug_clock_interval);
   }
+  window.__ug_clock_interval = setInterval(update, 1000);
 }
 
 // Trigger clock immediately
@@ -155,6 +196,30 @@ function applyCsoUserData(user) {
   const phoneInput = document.getElementById('phone');
   if (phoneInput && !phoneInput.dataset.userEdited) {
     phoneInput.value = user.phone || (user.meta_data ? user.meta_data.phone : '') || '';
+  }
+
+  const serviceIdVal = user.badge_id || (user.id ? ('CSO-' + user.id) : 'CSO-1001');
+  const cardOfficerId = document.getElementById('cardOfficerId');
+  if (cardOfficerId) {
+    cardOfficerId.textContent = 'ID: ' + serviceIdVal;
+  }
+
+  const serviceIdInput = document.getElementById('serviceId');
+  if (serviceIdInput) {
+    serviceIdInput.value = serviceIdVal;
+  }
+
+  const nicInput = document.getElementById('nic');
+  if (nicInput && user.nic) {
+    nicInput.value = user.nic;
+  }
+
+  const dateJoinedInput = document.getElementById('dateJoined');
+  if (dateJoinedInput && user.created_at) {
+    const d = new Date(user.created_at);
+    if (!isNaN(d.getTime())) {
+      dateJoinedInput.value = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+    }
   }
 }
 

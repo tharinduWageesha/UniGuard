@@ -475,6 +475,23 @@
         }
 
 
+        
+        .ug-fp-link {
+            color: #1976d2 !important;
+            text-decoration: none !important;
+            font-size: 13.5px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .ug-fp-link:hover {
+            color: #0d47a1 !important;
+            text-decoration: underline !important;
+        }
         .remember-me {
             display: flex;
             align-items: center;
@@ -781,9 +798,7 @@
 
                     <label for="username">
 
-                        <i class="fa-solid fa-user-shield"></i>
-
-                        Username / Email
+                        <i class="fa-solid fa-envelope"></i> Email Address
 
                     </label>
 
@@ -791,11 +806,7 @@
                     <div class="input-wrapper">
 
                         <input
-                            type="text"
-                            id="username"
-                            name="username"
-                            required
-                            autocomplete="username"
+                            type="email" id="username" name="username" placeholder="e.g., yourname@domain.com" required autocomplete="email"
                         >
 
                     </div>
@@ -847,8 +858,8 @@
                 </div>
 
 
-                <!-- KEEP SESSION ACTIVE -->
-                <div class="form-options">
+                <!-- KEEP SESSION ACTIVE & FORGOT PASSWORD -->
+                <div class="form-options" style="display: flex; justify-content: space-between; align-items: center;">
 
                     <label class="remember-me">
 
@@ -862,6 +873,10 @@
                         </span>
 
                     </label>
+
+                    <a href="javascript:void(0)" class="ug-fp-link" onclick="UgForgotPassword.open(document.getElementById('username').value.trim())">
+                        <i class="fa-solid fa-lock"></i> Forgot Password?
+                    </a>
 
                 </div>
 
@@ -881,7 +896,7 @@
 
                 <p class="register-link">
                      New visitor?
-                     <a href="../../Visitor/Registration/visitorRegistration.html">Create an account</a>
+                     <a href="../Registration/visitorRegistration.html">Create an account</a>
                 </p>
 
 
@@ -1003,9 +1018,9 @@
             }
 
         }
-
     </script>
 
+    <script src="../../../forgotPassword.js"></script>
 </body>
 
 </html>

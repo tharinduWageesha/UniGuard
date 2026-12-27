@@ -40,6 +40,32 @@ const Auth = {
     },
 
     /**
+     * Register a new visitor account
+     */
+    async registerVisitor(userData) {
+        try {
+            const response = await fetch(`${API_BASE_URL}?action=register_visitor`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(userData)
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.status === 'success') {
+                return { success: true, data: data };
+            } else {
+                return { success: false, message: data.message || 'Registration failed.' };
+            }
+        } catch (error) {
+            console.error('Registration error:', error);
+            return { success: false, message: 'Server connection error. Please try again.' };
+        }
+    },
+
+    /**
      * Get local user cached in sessionStorage
      */
     getCurrentUser() {
@@ -55,20 +81,45 @@ const Auth = {
      * Log out current user session
      */
     async logout(redirectUrl = null) {
+        const pathLower = decodeURIComponent(window.location.pathname).replace(/\\/g, '/').toLowerCase();
         let targetUrl = redirectUrl;
-        const currentPath = decodeURIComponent(window.location.pathname);
 
-        if (currentPath.includes('Member 4') || currentPath.includes('Member%204')) {
+        // Path-based resolution always takes highest priority
+        if (pathLower.includes('jso')) {
+            targetUrl = '/Uniguard/FrontEnd/Member1/jso/loginPage.html';
+        } else if (pathLower.includes('oic')) {
+            targetUrl = '/Uniguard/FrontEnd/Member1/oic/loginPage.html';
+        } else if (pathLower.includes('cso')) {
+            targetUrl = '/Uniguard/FrontEnd/Member1/cso/loginPage.html';
+        } else if (pathLower.includes('member 4') || pathLower.includes('member%204')) {
             targetUrl = '/Uniguard/FrontEnd/Member 4/login.html';
+        } else if (pathLower.includes('student')) {
+            targetUrl = '/Uniguard/FrontEnd/Member3/student/loginPage.html';
+        } else if (pathLower.includes('staff')) {
+            targetUrl = '/Uniguard/FrontEnd/Member3/staff/loginPage.html';
+        } else if (pathLower.includes('admin') && pathLower.includes('member3')) {
+            targetUrl = '/Uniguard/FrontEnd/Member3/admin/loginPage.html';
         } else if (!targetUrl) {
             const user = this.getCurrentUser();
             const userRole = (user && user.role) ? user.role.toLowerCase() : '';
-            if (userRole.includes('admin')) {
+            if (userRole.includes('jso') || userRole.includes('junior')) {
+                targetUrl = '/Uniguard/FrontEnd/Member1/jso/loginPage.html';
+            } else if (userRole.includes('oic') || userRole.includes('officer in charge')) {
+                targetUrl = '/Uniguard/FrontEnd/Member1/oic/loginPage.html';
+            } else if (userRole.includes('cso') || userRole.includes('chief')) {
+                targetUrl = '/Uniguard/FrontEnd/Member1/cso/loginPage.html';
+            } else if (userRole.includes('admin')) {
                 targetUrl = '/Uniguard/FrontEnd/Member3/admin/loginPage.html';
+            } else if (userRole.includes('student')) {
+                targetUrl = '/Uniguard/FrontEnd/Member3/student/loginPage.html';
+            } else if (userRole.includes('staff')) {
+                targetUrl = '/Uniguard/FrontEnd/Member3/staff/loginPage.html';
             } else if (userRole.includes('support') || userRole.includes('help centre')) {
                 targetUrl = '/Uniguard/FrontEnd/Member 4/login.html';
-            } else {
+            } else if (pathLower.includes('member 2') || pathLower.includes('member%202') || pathLower.includes('universitymanagement')) {
                 targetUrl = '/Uniguard/FrontEnd/Member 2/UniversityManagement/Login/login.html';
+            } else {
+                targetUrl = '/Uniguard/FrontEnd/Member1/jso/loginPage.html';
             }
         }
         try {
@@ -220,15 +271,16 @@ const Auth = {
     },
 
     /**
-     * Delete a user account (Admin functionality)
+     * Toggle User Account Status (Soft Delete / Deactivate / Reactivate)
+     * Preserves audit trails, activity logs, and foreign key relationships.
      */
-    async deleteUser(userId, role = null) {
+    async toggleUserStatus(userId, role = null, status = null) {
         try {
             const payload = { id: userId };
-            if (role) {
-                payload.role = role;
-            }
-            const response = await fetch(`${API_BASE_URL}?action=delete_user`, {
+            if (role) payload.role = role;
+            if (status) payload.status = status;
+
+            const response = await fetch(`${API_BASE_URL}?action=toggle_user_status`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -238,13 +290,44 @@ const Auth = {
 
             const data = await response.json();
             if (response.ok && data.status === 'success') {
-                return { success: true, data: data };
+                return { success: true, data: data, message: data.message };
             } else {
-                return { success: false, message: data.message || 'Failed to delete user.' };
+                return { success: false, message: data.message || 'Failed to update user account status.' };
             }
         } catch (error) {
-            console.error('Delete user error:', error);
+            console.error('Toggle status error:', error);
             return { success: false, message: 'Server connection error.' };
+        }
+    },
+
+    /**
+     * Soft-deactivate a user account (Ethical replacement for hard delete)
+     */
+    async deleteUser(userId, role = null) {
+        return this.toggleUserStatus(userId, role, 'Deactivated');
+    },
+
+    /**
+     * Request password reset by verifying NIC, Username, and Email
+     */
+    async requestPasswordReset(nic, username, email) {
+        try {
+            const response = await fetch(`${API_BASE_URL}?action=forgot_password`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nic, username, email })
+            });
+
+            const data = await response.json();
+            return data;
+        } catch (error) {
+            console.error('Password reset request error:', error);
+            return {
+                status: 'error',
+                matched: false,
+                message: 'Unable to connect to security server. Please contact support via email at support@uniguard.lk.',
+                support_email: 'support@uniguard.lk'
+            };
         }
     }
 };

@@ -37,7 +37,7 @@
       </div>
 
       <div class="sidebar-footer">
-        <button class="btn-logout" onclick="window.location.href='../loginPage.html'"><i class="fa-solid fa-power-off"></i> LOGOUT</button>
+        <button class="btn-logout" onclick="if(window.Auth){Auth.logout();}else{window.location.href='../loginPage.html';}"><i class="fa-solid fa-power-off"></i> LOGOUT</button>
       </div>
     </aside>
 
@@ -48,8 +48,8 @@
         <div class="welcome-greet">
           <div class="welcome-icon"><i class="fa-solid fa-sun"></i></div>
           <div class="welcome-text">
-            <span class="welcome-hi">Good morning,</span>
-            <span class="welcome-name">T.W</span>
+            <span class="welcome-hi">Good day,</span>
+            <span class="welcome-name" id="topbar-welcome-name">Student</span>
           </div>
         </div>
 
@@ -61,14 +61,14 @@
 
           <div class="notification-icon">
             <i class="fa-regular fa-bell"></i>
-            <span class="badge">2</span>
+            <span class="badge" style="display:none;">0</span>
           </div>
 
           <a href="../myprofile.html" class="user-profile-link">
           <div class="user-profile">
-            <img src="https://i.pravatar.cc/100?img=32" alt="Profile Avatar" class="avatar">
+            <img src="../../images/default-avatar.png" alt="Profile Avatar" class="avatar" id="topbar-avatar" onerror="this.src='https://ui-avatars.com/api/?name=Student&background=2563eb&color=fff'">
             <div class="user-info">
-              <span class="user-name">T.W Abeysekera</span>
+              <span class="user-name" id="topbar-user-name">Loading...</span>
               <span class="user-role">STUDENT</span>
             </div>
           </div>
@@ -83,44 +83,44 @@
             <h1 class="page-title">Lost &amp; Found</h1>
           </div>
           <div style="display:flex; gap:0.75rem;">
-            <button class="btn-secondary" onclick="openReportModal('found')">
-              <i class="fa-solid fa-hand-holding"></i> Report Found Item
-            </button>
             <button class="btn-primary" onclick="openReportModal('lost')">
               <i class="fa-solid fa-box-open"></i> Report Lost Item
             </button>
           </div>
         </div>
 
-        <div class="stats-grid">
-          <div class="stat-card">
-            <span class="stat-label">TOTAL REPORTS</span>
-            <div class="stat-value"><span class="stat-num blue" id="total-reports">0</span> <span class="stat-text">Submitted</span></div>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">PENDING CLAIMS</span>
-            <div class="stat-value"><span class="stat-num orange" id="pending-reports">0</span> <span class="stat-text">Awaiting Review</span></div>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">SUCCESSFULLY CLAIMED</span>
-            <div class="stat-value"><span class="stat-num green" id="claimed-reports">0</span> <span class="stat-text">Resolved</span></div>
+        <!-- FOUND ITEM HANDOVER NOTICE -->
+        <div class="marshal-notice-banner" style="display:flex; align-items:flex-start; gap:0.85rem; background:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid #2563eb; border-radius:10px; padding:0.95rem 1.15rem; margin-bottom:1.25rem; color:#1e3a8a;">
+          <i class="fa-solid fa-building-shield" style="font-size:1.25rem; color:#2563eb; margin-top:2px; flex-shrink:0;"></i>
+          <div style="font-size:0.86rem; line-height:1.45;">
+            <strong style="display:block; font-size:0.9rem; margin-bottom:2px;">Found an item within the campus premises?</strong>
+            If you find any lost belongings on campus, please hand them over physically to the <strong>Marshal Office</strong>. Campus Security Officers (JSO) will record and publish found items to the feed below.
           </div>
         </div>
 
-        <!-- PUBLIC FEED SECTION -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">MY LOST REPORTS</span>
+            <div class="stat-value"><span class="stat-num blue" id="total-reports">0</span> <span class="stat-text">Submitted</span></div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">UNDER JSO REVIEW</span>
+            <div class="stat-value"><span class="stat-num orange" id="pending-reports">0</span> <span class="stat-text">Searching</span></div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">FOUND / RESOLVED</span>
+            <div class="stat-value"><span class="stat-num green" id="claimed-reports">0</span> <span class="stat-text">Ready / Collected</span></div>
+          </div>
+        </div>
+
+        <!-- PUBLIC FEED SECTION (FOUND ITEMS POSTED BY JSO ONLY) -->
         <div class="feed-card">
           <div class="feed-header">
             <div class="feed-title">
               <i class="fa-solid fa-bullhorn"></i>
-              <h3>Lost &amp; Found Public Feed</h3>
+              <h3>Found Items Feed (Marshal Office)</h3>
             </div>
-            <span class="feed-subtitle">Visible to all students and staff on the UniGuard portal.</span>
-          </div>
-
-          <div class="feed-filter-chips" id="feed-filter-chips" style="margin-bottom: 1rem;">
-            <button type="button" class="chip active" data-filter="all" onclick="setFeedFilter('all')">All</button>
-            <button type="button" class="chip" data-filter="lost" onclick="setFeedFilter('lost')">Lost</button>
-            <button type="button" class="chip" data-filter="found" onclick="setFeedFilter('found')">Found</button>
+            <span class="feed-subtitle">Only found items posted by Campus Security (JSO) appear here. Spot your item? Submit a claim to collect it at the Marshal Office.</span>
           </div>
 
           <div class="feed-grid" id="public-feed-grid">
@@ -130,28 +130,15 @@
 
         <div class="table-card">
           <div class="table-header">
-            <h3>MY LOST &amp; FOUND REPORTS</h3>
+            <h3>MY LOST ITEM REPORTS</h3>
             <div class="table-search">
               <i class="fa-solid fa-magnifying-glass"></i>
               <input type="text" id="lf-search-input" onkeyup="filterTable()" placeholder="Filter by item name or category...">
             </div>
           </div>
 
-          <div class="table-responsive">
-            <table class="custom-table" id="lf-table">
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th>Category</th>
-                  <th>Type</th>
-                  <th>Date</th>
-                  <th>Claim Status</th>
-                </tr>
-              </thead>
-              <tbody id="lf-table-body">
-                <!-- Dynamically populated by JS -->
-              </tbody>
-            </table>
+          <div class="my-reports-grid" id="lf-reports-grid">
+            <!-- Dynamically populated by JS -->
           </div>
         </div>
 
@@ -247,6 +234,36 @@
     </div>
   </div>
 
+  <!-- CLAIM ITEM MODAL -->
+  <div class="modal-overlay" id="claimModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 id="claimModalTitle"><i class="fa-solid fa-hand"></i> Claim This Item</h3>
+        <button class="close-btn" onclick="closeModal('claimModal')">&times;</button>
+      </div>
+      <form id="claimForm" onsubmit="handleClaimSubmit(event)">
+        <input type="hidden" id="claim-item-id">
+        <div class="form-group">
+          <label>Item Name</label>
+          <input type="text" id="claim-item-name" readonly style="background:#f8fafc; font-weight:700;">
+        </div>
+        <div class="form-group">
+          <label>Proof of Ownership / Distinguishing Notes <span style="color:#ef4444;">*</span></label>
+          <textarea id="claim-notes" rows="3" placeholder="Describe unique features, contents, serial numbers, or marks that prove this item belongs to you..." required></textarea>
+        </div>
+        <div class="form-group">
+          <label>Contact Phone (Optional)</label>
+          <input type="tel" id="claim-phone" placeholder="e.g. 077 123 4567">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeModal('claimModal')">Cancel</button>
+          <button type="submit" class="btn-primary" id="claimSubmitBtn">Submit Claim</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../../../auth.js"></script>
   <script src="lostFound.js"></script>
   <script src="../../shared/notif-widget.js"></script>
 <script>

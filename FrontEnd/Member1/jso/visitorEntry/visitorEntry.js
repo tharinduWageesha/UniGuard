@@ -1,216 +1,689 @@
 /* ==========================================================
-   JSO — VISITOR ENTRY & EXIT MANAGEMENT
-   Handles direct loading of Visitor Pass details (no verification step)
-   and logs Entry / Exit actions exclusively for visitors.
+   JSO — VISITOR ENTRY & GATE CLEARANCE MANAGEMENT (v2.0)
+   100% Real-Time Database Integration. No Mock / Sample Data.
+   Strict Pass Verification & Directional Presence Enforcement.
    ========================================================== */
 
-// Mock Database of Registered Visitors
-const VISITOR_DATABASE = {
-  "VIS-482913": { name: "Nimal Ratnayake", dept: "IT Department - Server Room Access", initials: "NR" },
-  "VIS-102948": { name: "Saman Kumara", dept: "Main Library - Maintenance", initials: "SK" },
-  "VIS-993812": { name: "Priyantha Perera", dept: "Administration - Meeting", initials: "PP" },
-  "198812345V": { name: "Sunil Wickramasinghe", dept: "Finance Branch - Audit", initials: "SW" },
-};
+const API_BASE = '/Uniguard/BackEnd/index.php';
 
-// Initial Log entries (Visitors Only)
-let visitorLog = [
-  { time: "09:05 AM", passId: "VIS-482913", name: "Nimal Ratnayake", dept: "IT Department", action: "Entry" },
-  { time: "10:15 AM", passId: "VIS-102948", name: "Saman Kumara", dept: "Main Library", action: "Entry" },
-  { time: "11:00 AM", passId: "VIS-102948", name: "Saman Kumara", dept: "Main Library", action: "Exit" },
-];
+let currentVerifiedVisitor = null;
+let lastObservedDate = new Date().toDateString();
+let searchDebounceTimer = null;
 
-let currentVisitor = null;
+// Helper: Format initials for avatar
+function getInitials(name) {
+  if (!name) return '--';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+// Helper: Format date string
+function formatDateStr(dateStr) {
+  if (!dateStr) return '--';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+// Helper: Format time string
+function formatTimeStr(isoStr) {
+  if (!isoStr) return '--';
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return isoStr;
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+}
+
+// Helper: Format date & time
+function formatDateTimeStr(isoStr) {
+  if (!isoStr) return '--';
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return isoStr;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' +
+         d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+}
 
 /**
- * Directly fetches visitor details without a verification delay
+ * 1. ACTIVE GATE SELECTOR MANAGEMENT
  */
-function getVisitorInfo(passId) {
-  const code = passId.trim().toUpperCase();
-  if (!code) return null;
+function initGateSelector() {
+  const gateSelect = document.getElementById('gateSelect');
+  const gateDisplay = document.getElementById('activeGateDisplay');
+  if (!gateSelect) return;
 
-  if (VISITOR_DATABASE[code]) {
-    return { passId: code, ...VISITOR_DATABASE[code] };
+  const savedGate = localStorage.getItem('uniguard_active_gate');
+  if (savedGate) {
+    gateSelect.value = savedGate;
+  }
+  if (gateDisplay) {
+    gateDisplay.textContent = gateSelect.value;
   }
 
-  // Fallback for any other custom Visitor ID entered
-  return {
-    passId: code,
-    name: "Registered Visitor",
-    dept: "General Campus Visit",
-    initials: "RV",
-  };
-}
-
-/**
- * Renders the Visitor Gate Log Table
- */
-function renderVisitorLog() {
-  const tbody = document.getElementById("logTableBody");
-  tbody.innerHTML = visitorLog
-    .map(
-      (row) => `
-      <tr>
-        <td>${row.time}</td>
-        <td><strong>${row.passId}</strong></td>
-        <td>${row.name}</td>
-        <td>${row.dept}</td>
-        <td><span class="status-pill ${row.action === "Entry" ? "active" : "expired"}">${row.action}</span></td>
-      </tr>`
-    )
-    .join("");
-}
-
-/**
- * Displays loaded Visitor Details directly
- */
-function showVisitorDetails(visitor) {
-  currentVisitor = visitor;
-  document.getElementById("resultEmpty").style.display = "none";
-  document.getElementById("resultPanel").style.display = "block";
-
-  document.getElementById("resultAvatar").innerText = visitor.initials;
-  document.getElementById("resultName").innerText = visitor.name;
-  document.getElementById("resultId").innerText = visitor.passId;
-  document.getElementById("resultDept").innerText = visitor.dept;
-}
-
-/**
- * Logs Entry or Exit action for the loaded Visitor
- */
-function recordVisitorAction(action) {
-  if (!currentVisitor) return;
-
-  const now = new Date();
-  const timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
-
-  visitorLog.unshift({
-    time: timeStr,
-    passId: currentVisitor.passId,
-    name: currentVisitor.name,
-    dept: currentVisitor.dept,
-    action: action,
+  gateSelect.addEventListener('change', () => {
+    localStorage.setItem('uniguard_active_gate', gateSelect.value);
+    if (gateDisplay) {
+      gateDisplay.textContent = gateSelect.value;
+    }
   });
-
-  renderVisitorLog();
-  alert(`Visitor ${action} recorded for ${currentVisitor.name} (${currentVisitor.passId}).`);
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  renderVisitorLog();
+function getActiveGate() {
+  const gateSelect = document.getElementById('gateSelect');
+  return gateSelect ? gateSelect.value : 'Gate 01 - Main Entrance';
+}
 
-  const loadBtn = document.getElementById("loadVisitorBtn");
-  const visitorInput = document.getElementById("visitorInput");
+/**
+ * 2. REAL-TIME VISITOR GATE STATS
+ */
+async function loadVisitorStats() {
+  try {
+    const res = await fetch(`${API_BASE}?action=get_visitor_stats`);
+    const data = await res.json();
+    if (data.status === 'success') {
+      const elInside = document.getElementById('statInsideCount');
+      const elEntries = document.getElementById('statTodayEntries');
+      const elExits = document.getElementById('statTodayExits');
+      const elPasses = document.getElementById('statTodayPasses');
 
-  // Load Visitor details on button click
-  loadBtn.addEventListener("click", () => {
-    const passId = visitorInput.value;
-    if (!passId.trim()) {
-      alert("Please enter a Visitor Pass ID or NIC number.");
+      if (elInside) elInside.textContent = data.currently_inside ?? 0;
+      if (elEntries) elEntries.textContent = data.today_entries ?? 0;
+      if (elExits) elExits.textContent = data.today_exits ?? 0;
+      if (elPasses) elPasses.textContent = data.today_passes ?? 0;
+    }
+  } catch (err) {
+    console.error('Failed to load visitor stats:', err);
+  }
+}
+
+/**
+ * 3. REAL-TIME TODAY'S VISITOR MOVEMENTS LOG TABLE
+ */
+async function loadVisitorLogs(searchQuery = '') {
+  const tbody = document.getElementById('logTableBody');
+  const indicatorText = document.getElementById('logIndicatorText');
+  const clearBtn = document.getElementById('btnClearVisitorSearch');
+  if (!tbody) return;
+
+  try {
+    let url = `${API_BASE}?action=get_gate_logs&verification_type=VISITOR`;
+    const cleanSearch = searchQuery.trim();
+    if (cleanSearch) {
+      url += `&search=${encodeURIComponent(cleanSearch)}`;
+      if (clearBtn) clearBtn.style.display = 'block';
+    } else {
+      if (clearBtn) clearBtn.style.display = 'none';
+    }
+
+    const res = await fetch(url);
+    const result = await res.json();
+
+    if (result.status !== 'success' || !Array.isArray(result.data)) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#ef4444;padding:1.5rem;">Failed to load visitor movements.</td></tr>`;
       return;
     }
 
-    const visitor = getVisitorInfo(passId);
-    showVisitorDetails(visitor);
-  });
+    const logs = result.data;
 
-  // Load Visitor details on Enter key
-  visitorInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      loadBtn.click();
+    // Update indicator
+    if (indicatorText) {
+      if (cleanSearch) {
+        indicatorText.innerHTML = `Found <strong>${logs.length}</strong> record(s) for "${escapeHtml(cleanSearch)}"`;
+      } else {
+        indicatorText.innerHTML = `Showing today's movements (${result.today_count ?? logs.length} logged today)`;
+      }
     }
-  });
 
-  // Record Entry & Exit
-  document.getElementById("recordEntryBtn").addEventListener("click", () => recordVisitorAction("Entry"));
-  document.getElementById("recordExitBtn").addEventListener("click", () => recordVisitorAction("Exit"));
-});
+    if (logs.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:1.75rem;">
+        ${cleanSearch ? 'No matching visitor records found.' : "No visitor movements recorded for today yet."}
+      </td></tr>`;
+      return;
+    }
 
-function updateGreeting() {
-  const elements = document.querySelectorAll(".welcome-hi");
-  if (!elements.length) return;
-  const hour = new Date().getHours();
-  let greetingText = "Good morning";
-  if (hour >= 12 && hour < 17) {
-    greetingText = "Good afternoon";
-  } else if (hour >= 17) {
-    greetingText = "Good evening";
+    tbody.innerHTML = logs.map(row => {
+      const isEntry = (row.movement_type || '').toUpperCase() === 'ENTRY';
+      const pillClass = isEntry ? 'movement-pill entry' : 'movement-pill exit';
+      const pillIcon = isEntry ? 'fa-right-to-bracket' : 'fa-arrow-right-from-bracket';
+      const pillLabel = isEntry ? 'ENTRY' : 'EXIT';
+
+      const timeFormatted = formatDateTimeStr(row.created_at);
+      const gateFormatted = escapeHtml((row.gate_name || 'Gate 01').split('-')[0].trim());
+      const passId = escapeHtml(row.identifier || '--');
+      const visitorName = escapeHtml(row.person_name || 'Visitor');
+      const officer = escapeHtml(row.jso_name || (row.jso_badge ? `JSO ${row.jso_badge}` : 'Security Officer'));
+
+      return `
+        <tr>
+          <td><strong style="color:#0f172a;">${timeFormatted}</strong></td>
+          <td><span style="color:#475569;font-weight:500;">${gateFormatted}</span></td>
+          <td><span class="badge-ref-id">${passId}</span></td>
+          <td><strong style="color:#0f172a;">${visitorName}</strong></td>
+          <td><span style="font-size:0.78rem;color:#64748b;">${officer}</span></td>
+          <td style="text-align:right;">
+            <span class="${pillClass}">
+              <i class="fa-solid ${pillIcon}"></i> ${pillLabel}
+            </span>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+  } catch (err) {
+    console.error('Error fetching gate logs:', err);
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#ef4444;padding:1.5rem;">Connection error loading movements.</td></tr>`;
   }
-  elements.forEach((el) => {
-    const text = el.textContent || "";
-    const hasComma = text.trim().endsWith(",");
-    el.textContent = greetingText + (hasComma ? "," : "");
+}
+
+/**
+ * 4. VERIFY VISITOR PASS
+ * Only visitors whose pass is issued by OIC (status === 'Pass Issued') and valid for today are authorized.
+ */
+async function verifyVisitorPass(query) {
+  const cleanQuery = (query || '').trim();
+  if (!cleanQuery) {
+    alert('Please enter a Visitor Pass ID (Ref No) or NIC number.');
+    return;
+  }
+
+  const statusBadge = document.getElementById('visitorStatusBadge');
+  const detailsCard = document.getElementById('verificationDetailsCard');
+  const resultEmpty = document.getElementById('resultEmpty');
+  const resultPanel = document.getElementById('resultPanel');
+
+  if (statusBadge) {
+    statusBadge.className = 'status-badge ready';
+    statusBadge.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Verifying...';
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}?action=verify_visitor_pass&pass_id=${encodeURIComponent(cleanQuery)}`);
+    const resp = await res.json();
+
+    if (resp.status !== 'success' || !resp.data) {
+      // 404 Not Found or Unrecognized Pass ID
+      renderUnrecognizedPass(cleanQuery, resp.message || 'Visitor record not found in system.');
+      return;
+    }
+
+    const visitor = resp.data;
+    const isAuthorized = !!resp.authorized;
+    const presence = resp.presence || {
+      is_inside: false,
+      entry_state: 0,
+      can_record_entry: true,
+      can_record_exit: false
+    };
+
+    currentVerifiedVisitor = {
+      ...visitor,
+      isAuthorized,
+      presence
+    };
+
+    renderVisitorDetails(currentVerifiedVisitor, resp);
+
+  } catch (err) {
+    console.error('Error verifying pass:', err);
+    alert('Failed to connect to verification server. Please try again.');
+    if (statusBadge) {
+      statusBadge.className = 'status-badge ready';
+      statusBadge.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Ready';
+    }
+  }
+}
+
+/**
+ * Render when pass ID is completely not found in database
+ */
+function renderUnrecognizedPass(query, errorMsg) {
+  currentVerifiedVisitor = null;
+  const statusBadge = document.getElementById('visitorStatusBadge');
+  const detailsCard = document.getElementById('verificationDetailsCard');
+  const resultEmpty = document.getElementById('resultEmpty');
+  const resultPanel = document.getElementById('resultPanel');
+  const visitorDataBody = document.getElementById('visitorDataBody');
+
+  if (statusBadge) {
+    statusBadge.className = 'status-badge denied';
+    statusBadge.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> UNRECOGNIZED';
+  }
+  if (detailsCard) {
+    detailsCard.classList.add('state-denied');
+  }
+
+  if (resultEmpty) resultEmpty.style.display = 'none';
+  if (resultPanel) resultPanel.style.display = 'block';
+
+  // Banner: Keep only the Access Denied - Unrecognized Pass banner
+  const banner = document.getElementById('clearanceBanner');
+  const bannerIcon = document.getElementById('clearanceBannerIcon');
+  const bannerTitle = document.getElementById('clearanceBannerTitle');
+  const bannerDesc = document.getElementById('clearanceBannerDesc');
+  if (banner) banner.className = 'clearance-banner denied';
+  if (bannerIcon) bannerIcon.className = 'fa-solid fa-triangle-exclamation';
+  if (bannerTitle) bannerTitle.textContent = 'ACCESS DENIED - UNRECOGNIZED PASS';
+  if (bannerDesc) bannerDesc.textContent = `No visitor request or pass found for identifier: "${query}". Please check the Pass ID or NIC number.`;
+
+  // Hide the profile header, details grid, and action buttons when unrecognized
+  if (visitorDataBody) {
+    visitorDataBody.style.display = 'none';
+  }
+
+  // Ensure movement buttons are disabled
+  setButtonsState({
+    canEntry: false,
+    canExit: false,
+    hint: ''
   });
 }
 
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", updateGreeting); } else { updateGreeting(); } })();
+/**
+ * Render loaded visitor pass details and enforce direction rules
+ */
+function renderVisitorDetails(visitor, apiResponse) {
+  const statusBadge = document.getElementById('visitorStatusBadge');
+  const detailsCard = document.getElementById('verificationDetailsCard');
+  const resultEmpty = document.getElementById('resultEmpty');
+  const resultPanel = document.getElementById('resultPanel');
+  const visitorDataBody = document.getElementById('visitorDataBody');
 
+  const isAuthorized = visitor.isAuthorized;
+  const presence = visitor.presence;
 
-
-(function injectStatusStyle() {
-  if (document.getElementById("ug-status-style")) return;
-  const style = document.createElement("style");
-  style.id = "ug-status-style";
-  style.textContent = `
-    .welcome-greet { display: flex !important; align-items: center !important; gap: 0.6rem !important; flex-wrap: wrap !important; }
-    .officer-status-picker { display: inline-flex !important; align-items: center !important; gap: 6px !important; background: #ffffff !important; border: 1px solid #cbd5e1 !important; border-radius: 20px !important; padding: 3px 10px !important; margin-left: 6px !important; font-size: 0.78rem !important; font-weight: 600 !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important; transition: all 0.2s ease !important; cursor: pointer !important; }
-    .officer-status-picker:hover { border-color: #0088ff !important; box-shadow: 0 2px 5px rgba(0, 136, 255, 0.15) !important; }
-    .status-indicator-dot { width: 9px !important; height: 9px !important; border-radius: 50% !important; display: inline-block !important; flex-shrink: 0 !important; transition: background-color 0.25s ease, box-shadow 0.25s ease !important; }
-    .status-indicator-dot.active { background-color: #10b981 !important; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important; }
-    .status-indicator-dot.leave { background-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25) !important; }
-    .status-select { border: none !important; background: transparent !important; font-size: 0.78rem !important; font-weight: 700 !important; color: #1e293b !important; cursor: pointer !important; outline: none !important; font-family: inherit !important; padding-right: 2px !important; }
-    .status-select option { font-weight: 600 !important; color: #1e293b !important; background: #ffffff !important; }
-  `;
-  document.head.appendChild(style);
-})();
-
-function initOfficerStatus() {
-  const greetContainer = document.querySelector(".welcome-greet");
-  if (!greetContainer) return;
-
-  let picker = greetContainer.querySelector("[data-status-picker]");
-  if (!picker) {
-    picker = document.createElement("div");
-    picker.className = "officer-status-picker";
-    picker.setAttribute("data-status-picker", "");
-    picker.innerHTML = `
-      <span class="status-indicator-dot active" data-status-dot></span>
-      <select class="status-select" data-status-select title="Change your active status">
-        <option value="On Active">On Active</option>
-        <option value="On Leave">On Leave</option>
-      </select>
-    `;
-    greetContainer.appendChild(picker);
+  if (visitorDataBody) {
+    visitorDataBody.style.display = 'block';
   }
 
-  const select = picker.querySelector("[data-status-select]");
-  const dot = picker.querySelector("[data-status-dot]");
-  if (!select || !dot) return;
-
-  let roleKey = "uniguard_officer_status";
-  const pathStr = window.location.pathname.toLowerCase();
-  if (pathStr.includes("/cso/")) roleKey = "uniguard_status_CSO";
-  else if (pathStr.includes("/oic/")) roleKey = "uniguard_status_OIC";
-  else if (pathStr.includes("/jso/")) roleKey = "uniguard_status_JSO";
-
-  const savedStatus = localStorage.getItem(roleKey) || localStorage.getItem("uniguard_officer_status") || "On Active";
-  select.value = savedStatus;
-  updateDotClass(savedStatus);
-
-  function updateDotClass(val) {
-    if (val === "On Leave") {
-      dot.className = "status-indicator-dot leave";
+  if (detailsCard) {
+    if (isAuthorized) {
+      detailsCard.classList.remove('state-denied');
     } else {
-      dot.className = "status-indicator-dot active";
+      detailsCard.classList.add('state-denied');
     }
   }
 
-  select.onchange = function () {
-    const val = select.value;
-    localStorage.setItem(roleKey, val);
-    localStorage.setItem("uniguard_officer_status", val);
-    updateDotClass(val);
-  };
+  if (statusBadge) {
+    if (isAuthorized) {
+      statusBadge.className = 'status-badge authorized';
+      statusBadge.innerHTML = '<i class="fa-solid fa-circle-check"></i> VERIFIED & AUTHORIZED';
+    } else {
+      statusBadge.className = 'status-badge denied';
+      statusBadge.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> ACCESS DENIED';
+    }
+  }
+
+  if (resultEmpty) resultEmpty.style.display = 'none';
+  if (resultPanel) resultPanel.style.display = 'block';
+
+  // Banner
+  const banner = document.getElementById('clearanceBanner');
+  const bannerIcon = document.getElementById('clearanceBannerIcon');
+  const bannerTitle = document.getElementById('clearanceBannerTitle');
+  const bannerDesc = document.getElementById('clearanceBannerDesc');
+
+  if (isAuthorized) {
+    if (banner) banner.className = 'clearance-banner authorized';
+    if (bannerIcon) bannerIcon.className = 'fa-solid fa-circle-check';
+    if (bannerTitle) bannerTitle.textContent = 'ACCESS AUTHORIZED';
+    if (bannerDesc) bannerDesc.textContent = apiResponse.message || 'Active visitor pass verified and authorized for entry today.';
+  } else {
+    if (banner) banner.className = 'clearance-banner denied';
+    if (bannerIcon) bannerIcon.className = 'fa-solid fa-triangle-exclamation';
+    if (bannerTitle) bannerTitle.textContent = 'ACCESS DENIED';
+    if (bannerDesc) bannerDesc.textContent = apiResponse.message || 'Visitor pass is not authorized for campus entry.';
+  }
+
+  // Profile Header
+  const avatarEl = document.getElementById('resultAvatar');
+  if (avatarEl) {
+    avatarEl.textContent = getInitials(visitor.full_name);
+    avatarEl.className = isAuthorized ? 'v-avatar-circle' : 'v-avatar-circle denied-avatar';
+  }
+
+  document.getElementById('resultName').textContent = visitor.full_name || 'Unnamed Visitor';
+  document.getElementById('resultRefNo').textContent = visitor.ref_no || '--';
+
+  const statusPill = document.getElementById('resultPassStatus');
+  if (statusPill) {
+    const rawStat = (visitor.status || '').toLowerCase();
+    statusPill.textContent = visitor.status || 'Pending';
+    if (rawStat === 'pass issued') {
+      statusPill.className = 'badge-status-pill pass-issued';
+    } else if (rawStat === 'rejected') {
+      statusPill.className = 'badge-status-pill rejected';
+    } else {
+      statusPill.className = 'badge-status-pill pending';
+    }
+  }
+
+  // Key-Value Grid
+  document.getElementById('resultNic').textContent = visitor.nic || '--';
+  document.getElementById('resultDept').textContent = visitor.department || 'General University';
+  document.getElementById('resultPurpose').textContent = visitor.purpose || 'Official Visit';
+
+  const dateStr = formatDateStr(visitor.visit_date);
+  const timeStr = visitor.visit_time ? visitor.visit_time : '';
+  document.getElementById('resultDateTime').textContent = dateStr + (timeStr ? ` at ${timeStr}` : '');
+
+  document.getElementById('resultVehicle').textContent = visitor.vehicle_no ? visitor.vehicle_no : 'Pedestrian (No Vehicle)';
+  document.getElementById('resultContact').textContent = visitor.contact_phone || visitor.contact || '--';
+
+  let issuedByText = 'Pending OIC Issue';
+  if (visitor.issued_by_oic) {
+    issuedByText = `OIC (${visitor.issued_by_oic})`;
+  } else if (visitor.assigned_oic) {
+    issuedByText = `Assigned to ${visitor.assigned_oic} (Pass Not Issued)`;
+  }
+  document.getElementById('resultIssuedBy').textContent = issuedByText;
+
+  // Campus Presence State
+  const presenceEl = document.getElementById('resultPresence');
+  if (presenceEl) {
+    if (presence.is_inside) {
+      const gateNote = presence.last_gate ? ` at ${presence.last_gate}` : '';
+      const timeNote = presence.last_movement_time ? ` (${formatTimeStr(presence.last_movement_time)})` : '';
+      presenceEl.innerHTML = `<span style="color:#2563eb;font-weight:800;"><i class="fa-solid fa-circle-dot"></i> Inside Campus (Entry=1)</span><br><small style="color:#64748b;">Entered${gateNote}${timeNote}</small>`;
+    } else {
+      presenceEl.innerHTML = `<span style="color:#10b981;font-weight:800;"><i class="fa-regular fa-circle-check"></i> Outside Campus (Exit=0)</span>`;
+    }
+  }
+
+  // Directional Action Buttons
+  // Rule: "record entry only canrecord if exit-0 exit is can record only if entry=1"
+  if (!isAuthorized) {
+    // Both disabled
+    setButtonsState({
+      canEntry: false,
+      canExit: false,
+      hint: 'Both Entry and Exit are blocked. Gate clearance is only granted for valid issued passes.'
+    });
+  } else {
+    if (presence.is_inside) {
+      // Inside -> Only EXIT allowed
+      setButtonsState({
+        canEntry: false,
+        canExit: true,
+        hint: 'Visitor is currently INSIDE campus (Entry=1). Only EXIT can be recorded.'
+      });
+    } else {
+      // Outside -> Only ENTRY allowed
+      setButtonsState({
+        canEntry: true,
+        canExit: false,
+        hint: 'Visitor is currently OUTSIDE campus (Exit=0). Only ENTRY can be recorded.'
+      });
+    }
+  }
 }
 
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", initOfficerStatus); } else { initOfficerStatus(); } })();
+/**
+ * Helper: Configure Entry / Exit Buttons state
+ */
+function setButtonsState({ canEntry, canExit, hint }) {
+  const btnEntry = document.getElementById('recordEntryBtn');
+  const btnExit = document.getElementById('recordExitBtn');
+  const hintEl = document.getElementById('actionRuleHint');
+
+  if (btnEntry) {
+    btnEntry.disabled = !canEntry;
+    if (canEntry) {
+      btnEntry.classList.remove('btn-disabled');
+    } else {
+      btnEntry.classList.add('btn-disabled');
+    }
+  }
+
+  if (btnExit) {
+    btnExit.disabled = !canExit;
+    if (canExit) {
+      btnExit.classList.remove('btn-disabled');
+    } else {
+      btnExit.classList.add('btn-disabled');
+    }
+  }
+
+  if (hintEl && hint) {
+    hintEl.textContent = hint;
+  }
+}
+
+/**
+ * 5. RECORD GATE MOVEMENT (ENTRY or EXIT)
+ */
+async function recordVisitorAction(movementType) {
+  if (!currentVerifiedVisitor) {
+    alert('No visitor pass loaded. Please verify a visitor pass first.');
+    return;
+  }
+
+  if (!currentVerifiedVisitor.isAuthorized) {
+    alert('Access Denied: This visitor request has not been authorized with an active pass issued for today.');
+    return;
+  }
+
+  const isEntry = movementType === 'ENTRY';
+  const currentInside = currentVerifiedVisitor.presence && currentVerifiedVisitor.presence.is_inside;
+
+  // Strict UI check
+  if (isEntry && currentInside) {
+    alert('Cannot record ENTRY: Visitor is already inside campus (Entry=1). You can only record EXIT.');
+    return;
+  }
+  if (!isEntry && !currentInside) {
+    alert('Cannot record EXIT: Visitor is currently outside campus (Exit=0). You can only record ENTRY.');
+    return;
+  }
+
+  const activeGate = getActiveGate();
+  const btnEntry = document.getElementById('recordEntryBtn');
+  const btnExit = document.getElementById('recordExitBtn');
+
+  // Disable buttons while saving
+  if (btnEntry) btnEntry.disabled = true;
+  if (btnExit) btnExit.disabled = true;
+
+  try {
+    const payload = {
+      gate_name: activeGate,
+      verification_type: 'VISITOR',
+      identifier: currentVerifiedVisitor.ref_no,
+      alt_identifier: currentVerifiedVisitor.nic || currentVerifiedVisitor.vehicle_no || '',
+      person_name: currentVerifiedVisitor.full_name + (currentVerifiedVisitor.department ? ` (${currentVerifiedVisitor.department})` : ''),
+      movement_type: movementType,
+      status: 'Authorized'
+    };
+
+    const res = await fetch(`${API_BASE}?action=log_gate_movement`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await res.json();
+
+    if (result.status !== 'success') {
+      alert(`Error: ${result.message || 'Failed to record movement.'}`);
+      // Re-enable according to current presence
+      if (currentInside) {
+        setButtonsState({ canEntry: false, canExit: true });
+      } else {
+        setButtonsState({ canEntry: true, canExit: false });
+      }
+      return;
+    }
+
+    // Success! Update presence state
+    const newIsInside = (movementType === 'ENTRY');
+    currentVerifiedVisitor.presence = {
+      is_inside: newIsInside,
+      entry_state: newIsInside ? 1 : 0,
+      last_movement: movementType,
+      last_movement_time: new Date().toISOString(),
+      last_gate: activeGate,
+      can_record_entry: !newIsInside,
+      can_record_exit: newIsInside
+    };
+
+    // Update presence label on screen
+    const presenceEl = document.getElementById('resultPresence');
+    if (presenceEl) {
+      if (newIsInside) {
+        presenceEl.innerHTML = `<span style="color:#2563eb;font-weight:800;"><i class="fa-solid fa-circle-dot"></i> Inside Campus (Entry=1)</span><br><small style="color:#64748b;">Entered at ${activeGate} (Just now)</small>`;
+      } else {
+        presenceEl.innerHTML = `<span style="color:#10b981;font-weight:800;"><i class="fa-regular fa-circle-check"></i> Outside Campus (Exit=0)</span><br><small style="color:#64748b;">Exited at ${activeGate} (Just now)</small>`;
+      }
+    }
+
+    // Update buttons according to the new presence
+    if (newIsInside) {
+      setButtonsState({
+        canEntry: false,
+        canExit: true,
+        hint: 'Visitor is now INSIDE campus (Entry=1). Next allowed action is EXIT.'
+      });
+    } else {
+      setButtonsState({
+        canEntry: true,
+        canExit: false,
+        hint: 'Visitor is now OUTSIDE campus (Exit=0). Next allowed action is ENTRY.'
+      });
+    }
+
+    // Refresh Visitor movements table & Stats
+    await loadVisitorLogs();
+    await loadVisitorStats();
+
+    alert(`Visitor ${movementType} recorded successfully for ${currentVerifiedVisitor.full_name} (${currentVerifiedVisitor.ref_no}) at ${activeGate}.`);
+
+  } catch (err) {
+    console.error('Error logging visitor movement:', err);
+    alert('Network error recording visitor movement. Please try again.');
+  }
+}
+
+/**
+ * 6. DATE CHANGE WATCHER (Refreshes on new day)
+ */
+function initDayChangeWatcher() {
+  setInterval(() => {
+    const todayStr = new Date().toDateString();
+    if (todayStr !== lastObservedDate) {
+      console.log('New day detected. Refreshing today visitor movements table and statistics...');
+      lastObservedDate = todayStr;
+      loadVisitorLogs();
+      loadVisitorStats();
+    }
+  }, 30000); // Check every 30 seconds
+}
+
+/**
+ * 7. CLEAR CURRENT SELECTION
+ */
+function clearVisitorSelection() {
+  currentVerifiedVisitor = null;
+  const input = document.getElementById('visitorInput');
+  if (input) input.value = '';
+
+  const statusBadge = document.getElementById('visitorStatusBadge');
+  if (statusBadge) {
+    statusBadge.className = 'status-badge ready';
+    statusBadge.innerHTML = '<span class="jv-dot"></span> Ready';
+  }
+
+  const detailsCard = document.getElementById('verificationDetailsCard');
+  if (detailsCard) {
+    detailsCard.classList.remove('state-denied');
+  }
+
+  const resultEmpty = document.getElementById('resultEmpty');
+  const resultPanel = document.getElementById('resultPanel');
+  const visitorDataBody = document.getElementById('visitorDataBody');
+  if (resultEmpty) resultEmpty.style.display = 'flex';
+  if (resultPanel) resultPanel.style.display = 'none';
+  if (visitorDataBody) visitorDataBody.style.display = 'block';
+
+  if (input) input.focus();
+}
+
+/**
+ * Escape HTML to prevent XSS
+ */
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+/**
+ * DOM Ready Initialization
+ */
+document.addEventListener('DOMContentLoaded', () => {
+  // 1. Initialize Gate selector
+  initGateSelector();
+
+  // 2. Load Real-Time Statistics & Logs
+  loadVisitorStats();
+  loadVisitorLogs();
+
+  // 3. Start Day Change Watcher
+  initDayChangeWatcher();
+
+  // 4. Input & Search Bindings
+  const visitorInput = document.getElementById('visitorInput');
+  const loadBtn = document.getElementById('loadVisitorBtn');
+  const clearBtn = document.getElementById('clearVisitorBtn');
+
+  if (loadBtn) {
+    loadBtn.addEventListener('click', () => {
+      verifyVisitorPass(visitorInput.value);
+    });
+  }
+
+  if (visitorInput) {
+    visitorInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        verifyVisitorPass(visitorInput.value);
+      }
+    });
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', clearVisitorSelection);
+  }
+
+  // 5. Entry & Exit Movement Buttons
+  const btnEntry = document.getElementById('recordEntryBtn');
+  const btnExit = document.getElementById('recordExitBtn');
+
+  if (btnEntry) {
+    btnEntry.addEventListener('click', () => recordVisitorAction('ENTRY'));
+  }
+  if (btnExit) {
+    btnExit.addEventListener('click', () => recordVisitorAction('EXIT'));
+  }
+
+  // 6. Search Bar in Visitor Movements Table
+  const searchInput = document.getElementById('visitorLogSearch');
+  const btnClearSearch = document.getElementById('btnClearVisitorSearch');
+
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        loadVisitorLogs(searchInput.value);
+      }, 300);
+    });
+  }
+
+  if (btnClearSearch) {
+    btnClearSearch.addEventListener('click', () => {
+      if (searchInput) searchInput.value = '';
+      loadVisitorLogs('');
+    });
+  }
+});

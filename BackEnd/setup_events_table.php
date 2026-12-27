@@ -21,10 +21,32 @@ $sql = "CREATE TABLE IF NOT EXISTS `events` (
   `contact_number` VARCHAR(50) DEFAULT NULL,
   `description` TEXT DEFAULT NULL,
   `status` VARCHAR(50) DEFAULT 'upcoming',
+  `assigned_oic` VARCHAR(150) DEFAULT NULL,
+  `cso_remarks` TEXT DEFAULT NULL,
+  `cso_forwarded_at` DATETIME DEFAULT NULL,
+  `assigned_jsos` TEXT DEFAULT NULL,
+  `oic_instructions` TEXT DEFAULT NULL,
+  `jso_assigned_at` DATETIME DEFAULT NULL,
   `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
 
 $db->exec($sql);
+
+// Add missing columns if upgrading existing table
+$cols = $db->query("DESCRIBE `events`")->fetchAll(PDO::FETCH_COLUMN);
+$missing = [
+    'assigned_oic' => "VARCHAR(150) DEFAULT NULL",
+    'cso_remarks' => "TEXT DEFAULT NULL",
+    'cso_forwarded_at' => "DATETIME DEFAULT NULL",
+    'assigned_jsos' => "TEXT DEFAULT NULL",
+    'oic_instructions' => "TEXT DEFAULT NULL",
+    'jso_assigned_at' => "DATETIME DEFAULT NULL"
+];
+foreach ($missing as $col => $def) {
+    if (!in_array($col, $cols)) {
+        $db->exec("ALTER TABLE `events` ADD COLUMN `{$col}` {$def}");
+    }
+}
 echo "Events table created/verified successfully.\n";
 
 // Seed initial sample events if table is empty

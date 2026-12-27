@@ -4,11 +4,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>UniGuard - vehicleRecords</title>
+  <title>UniGuard - Vehicle Records</title>
 
-  <link rel="stylesheet" href="../../assets/css/common.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../../assets/css/common.css?v=2.1">
+  <link rel="stylesheet" href="styles.css?v=2.3">
+  <link rel="stylesheet" href="/Uniguard/FrontEnd/Member1/jso/jso-notifications.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 
 <body>
@@ -31,17 +32,14 @@
         <a href="../dashboard/index.html" class="nav-item"><i class="fa-solid fa-chart-line"></i> JSO Dashboard</a>
         <a href="../myTasks/myTasks.html" class="nav-item"><i class="fa-solid fa-tasks"></i> My Tasks</a>
         <a href="../scanBarcode/scanner.html" class="nav-item"><i class="fa-solid fa-barcode"></i> Scan Barcode</a>
-        <a href="../visitorEntry/visitorEntry.html" class="nav-item"><i class="fa-solid fa-id-card"></i> Visitor
-          Entry</a>
-        <a href="../nightVehicle/nightVehicle.html" class="nav-item"><i class="fa-solid fa-car-side"></i> Night Vehicle
-          Entry</a>
-        <a href="vehicleRecords.html" class="nav-item active"><i class="fa-solid fa-clipboard-list"></i> Vehicle
-          Records</a>
+        <a href="../visitorEntry/visitorEntry.html" class="nav-item"><i class="fa-solid fa-id-card"></i> Visitor Entry</a>
+        <a href="../nightVehicle/nightVehicle.html" class="nav-item"><i class="fa-solid fa-car-side"></i> Night Vehicle Entry</a>
+        <a href="vehicleRecords.html" class="nav-item active"><i class="fa-solid fa-clipboard-list"></i> Vehicle Records</a>
         <a href="../lostFound/lostFound.html" class="nav-item"><i class="fa-solid fa-box"></i> Lost &amp; Found</a>
       </nav>
 
       <div class="sidebar-footer">
-        <button class="btn-logout" data-href="../loginPage.html"><i class="fa-solid fa-power-off"></i> LOGOUT</button>
+        <button class="btn-logout" data-href="/Uniguard/FrontEnd/Member1/jso/loginPage.html" onclick="handleJsoDirectLogout(event)"><i class="fa-solid fa-power-off"></i> LOGOUT</button>
       </div>
     </aside>
 
@@ -54,14 +52,7 @@
           <div class="welcome-icon"><i class="fa-solid fa-sun"></i></div>
           <div class="welcome-text">
             <span class="welcome-hi">Good morning,</span>
-            <span class="welcome-name">L.</span>
-          </div>
-          <div class="officer-status-picker" data-status-picker>
-            <span class="status-indicator-dot active" data-status-dot></span>
-            <select class="status-select" data-status-select title="Change your active status">
-              <option value="On Active">On Active</option>
-              <option value="On Leave">On Leave</option>
-            </select>
+            <span class="welcome-name">Officer</span>
           </div>
         </div>
 
@@ -74,7 +65,7 @@
           <div class="notification-wrapper">
             <div class="notification-icon" id="notifBell">
               <i class="fa-regular fa-bell"></i>
-              <span class="badge" id="notifBadge">3</span>
+              <span class="badge" id="notifBadge" style="display:none;">0</span>
             </div>
             <div class="notification-dropdown" id="notifDropdown">
               <div class="notif-header">
@@ -82,32 +73,11 @@
                 <a href="#" id="notifMarkRead">Mark all as read</a>
               </div>
               <div class="notif-list">
-                <div class="notif-item unread">
-                  <div class="notif-icon danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                  <div class="notif-body">
-                    <p class="notif-title">Critical Incident Alert</p>
-                    <p class="notif-desc">Unauthorized breach reported at Gate 02. OIC assigned.</p>
-                    <span class="notif-time">10 mins ago</span>
-                  </div>
-                </div>
-                <div class="notif-item unread">
-                  <div class="notif-icon warning"><i class="fa-solid fa-id-card"></i></div>
-                  <div class="notif-body">
-                    <p class="notif-title">VIP Visitor Request</p>
-                    <p class="notif-desc">Pending clearance approval for Ministry Delegation.</p>
-                    <span class="notif-time">45 mins ago</span>
-                  </div>
-                </div>
-                <div class="notif-item">
-                  <div class="notif-icon info"><i class="fa-solid fa-file-lines"></i></div>
-                  <div class="notif-body">
-                    <p class="notif-title">Daily Operations Report</p>
-                    <p class="notif-desc">Jayasinghe submitted shift summary report.</p>
-                    <span class="notif-time">2 hours ago</span>
-                  </div>
+                <div style="padding: 1.5rem; text-align: center; color: #94a3b8; font-size: 0.82rem;">
+                  Loading notifications...
                 </div>
               </div>
-              <a href="#" class="notif-footer">View All Activity Logs</a>
+              <a href="/Uniguard/FrontEnd/Member1/jso/vehicleRecords/vehicleRecords.html" class="notif-footer">View Vehicle Movement Logs &rarr;</a>
             </div>
           </div>
 
@@ -125,76 +95,81 @@
 
       <div class="dashboard-content">
 
-        <div class="page-header">
+        <!-- SIMPLE HEADER -->
+        <div class="vr-header">
           <div>
-            <h1 class="page-title">Vehicle Entry &amp; Exit Records</h1>
+            <h1 class="vr-title">Vehicle Records</h1>
+            <p class="vr-subtitle">Gate entry and exit log across campus checkpoints.</p>
           </div>
         </div>
 
-        <!-- STATS OVERVIEW -->
-        <section class="stats-grid">
-          <div class="stat-card">
-            <span class="stat-label">TOTAL LOGS RECORDED</span>
-            <div class="stat-value"><span class="stat-num blue" id="statTotalLogs">0</span> <span
-                class="stat-text">Records</span></div>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">TOTAL ENTRIES</span>
-            <div class="stat-value"><span class="stat-num green" id="statTotalEntries">0</span> <span
-                class="stat-text">Vehicles</span></div>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">TOTAL EXITS</span>
-            <div class="stat-value"><span class="stat-num orange" id="statTotalExits">0</span> <span
-                class="stat-text">Vehicles</span></div>
-          </div>
-        </section>
+        <!-- COMPACT SUMMARY STRIP -->
+        <div class="vr-summary-strip">
+          <button type="button" class="vr-metric" onclick="setActionFilter('ALL')">
+            <span class="vr-metric-num" id="statTotalLogs">0</span>
+            <span class="vr-metric-label">Total logs</span>
+          </button>
+          <button type="button" class="vr-metric" onclick="setActionFilter('Entry')">
+            <span class="vr-metric-num is-green" id="statTotalEntries">0</span>
+            <span class="vr-metric-label">Entries</span>
+          </button>
+          <button type="button" class="vr-metric" onclick="setActionFilter('Exit')">
+            <span class="vr-metric-num is-amber" id="statTotalExits">0</span>
+            <span class="vr-metric-label">Exits</span>
+          </button>
+        </div>
 
-        <!-- FILTERS & TABLE CARD -->
-        <section class="table-card">
-          <div class="table-header filter-header">
-            <h3><i class="fa-solid fa-car-tunnel"></i> Vehicle Movements Log</h3>
-            <div class="filter-controls">
-              <select id="actionFilter" class="form-control filter-select">
-                <option value="ALL">All Actions</option>
-                <option value="Entry">Entry Only</option>
-                <option value="Exit">Exit Only</option>
+        <!-- COMPACT MOVEMENTS LOG PANEL -->
+        <section class="vr-panel">
+          <div class="vr-toolbar">
+            <div class="vr-tabs" role="tablist">
+              <button type="button" class="vr-tab active" data-action-tab="ALL" onclick="setActionFilter('ALL')">All</button>
+              <button type="button" class="vr-tab" data-action-tab="Entry" onclick="setActionFilter('Entry')">Entries</button>
+              <button type="button" class="vr-tab" data-action-tab="Exit" onclick="setActionFilter('Exit')">Exits</button>
+            </div>
+
+            <div class="vr-controls">
+              <div class="vr-search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="vehicleSearchInput" placeholder="Search plate, driver, or gate...">
+              </div>
+
+              <select id="dateRangeFilter" class="vr-select" aria-label="Filter by date range">
+                <option value="1">Today</option>
+                <option value="7" selected>Past 7 days</option>
+                <option value="14">Past 14 days</option>
+                <option value="30">Past 30 days</option>
               </select>
 
-              <select id="categoryFilter" class="form-control filter-select">
-                <option value="ALL">All Categories</option>
-                <option value="Staff Vehicle">Staff Vehicle</option>
-                <option value="University Vehicle">University Vehicle</option>
-                <option value="Visitor / Delivery">Visitor / Delivery</option>
+              <select id="categoryFilter" class="vr-select" aria-label="Filter by category">
+                <option value="ALL">All categories</option>
+                <option value="Night Pass Vehicle">Night Pass</option>
+                <option value="Registered Vehicle">Registered</option>
+                <option value="Visitor Vehicle">Visitor</option>
               </select>
 
-              <button class="btn-secondary" id="resetFiltersBtn"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+              <button type="button" class="vr-reset-btn" id="resetFiltersBtn" style="display:none;">Reset</button>
             </div>
           </div>
 
-          <table class="data-table" id="recordsTable">
-            <thead>
-              <tr>
-                <th>Date &amp; Time</th>
-                <th>Plate No.</th>
-                <th>Owner / Driver</th>
-                <th>Category</th>
-                <th>Gate / Location</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="recordsTableBody">
-              <!-- Rendered via JS -->
-            </tbody>
-          </table>
-          <div id="noRecordsMsg" class="no-records-desc" style="display: none;">No matching vehicle records found.</div>
+          <div class="vr-list" id="vehicleLogList">
+            <div class="vr-empty">Loading vehicle logs...</div>
+          </div>
+
+          <div class="vr-footer" id="vrPagination" style="display:none;">
+            <span class="vr-page-info" id="vrPageInfo">Showing 0–0 of 0</span>
+            <div class="vr-page-btns">
+              <button type="button" class="vr-page-btn" id="vrPrevBtn">Previous</button>
+              <button type="button" class="vr-page-btn" id="vrNextBtn">Next</button>
+            </div>
+          </div>
         </section>
 
       </div>
 
       <!-- FOOTER -->
       <footer class="footer">
-        <div><i class="fa-solid fa-shield"></i> UNIGUARD SECURITY MANAGEMENT SYSTEM</div>
+        <div>UNIGUARD SECURITY MANAGEMENT SYSTEM</div>
         <div>UNIVERSITY OF COLOMBO, SRI LANKA</div>
         <div>&copy; All rights reserved</div>
       </footer>
@@ -203,62 +178,9 @@
 
   </div>
 
-  <script src="../../assets/js/common.js"></script>
-  <script src="vehicleRecords.js"></script>
-
-<script>
-(function() {
-  document.addEventListener('DOMContentLoaded', function () {
-    var notifBell = document.getElementById('notifBell');
-    var notifDropdown = document.getElementById('notifDropdown');
-    var notifMarkRead = document.getElementById('notifMarkRead');
-    var notifBadge = document.getElementById('notifBadge');
-
-    if (notifBell && notifDropdown) {
-      notifBell.addEventListener('click', function (e) {
-        e.stopPropagation();
-        notifDropdown.classList.toggle('open');
-      });
-      document.addEventListener('click', function (e) {
-        if (!notifDropdown.contains(e.target) && !notifBell.contains(e.target)) {
-          notifDropdown.classList.remove('open');
-        }
-      });
-    }
-
-    if (notifMarkRead) {
-      notifMarkRead.addEventListener('click', function (e) {
-        e.preventDefault();
-        document.querySelectorAll('#notifDropdown .notif-item.unread').forEach(function (item) {
-          item.classList.remove('unread');
-        });
-        if (notifBadge) notifBadge.style.display = 'none';
-      });
-    }
-  });
-})();
-</script>
-<script>
-
-function updateGreeting() {
-  const elements = document.querySelectorAll(".welcome-hi");
-  if (!elements.length) return;
-  const hour = new Date().getHours();
-  let greetingText = "Good morning";
-  if (hour >= 12 && hour < 17) {
-    greetingText = "Good afternoon";
-  } else if (hour >= 17) {
-    greetingText = "Good evening";
-  }
-  elements.forEach((el) => {
-    const text = el.textContent || "";
-    const hasComma = text.trim().endsWith(",");
-    el.textContent = greetingText + (hasComma ? "," : "");
-  });
-}
-
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", updateGreeting); } else { updateGreeting(); } })();
-</script>
+  <script src="../../assets/js/common.js?v=2.1"></script>
+  <script src="vehicleRecords.js?v=2.2"></script>
+  <script src="/Uniguard/FrontEnd/Member1/jso/jso-notifications.js"></script>
 </body>
 
 </html>

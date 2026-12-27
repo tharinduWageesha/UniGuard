@@ -12,215 +12,7 @@
 
   <link rel="stylesheet" href="styles.css">
 
-  <style>
-    /* ================= NOTIFICATION DROPDOWN STYLES ================= */
-    .notification-wrapper {
-      position: relative;
-    }
-
-    .notification-icon {
-      position: relative;
-      background: #e2e8f0;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-
-    .notification-icon:hover {
-      background: #cbd5e1;
-    }
-
-    .notification-icon .badge {
-      position: absolute;
-      top: -2px;
-      right: -2px;
-      background: #ef4444;
-      color: white;
-      font-size: 0.65rem;
-      font-weight: 800;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: 2px solid #ffffff;
-    }
-
-    /* DROPDOWN MENU */
-    .notification-dropdown {
-      position: absolute;
-      top: calc(100% + 12px);
-      right: 0;
-      width: 360px;
-      background: #ffffff;
-      border-radius: 12px;
-      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
-      border: 1px solid #e2e8f0;
-      z-index: 1000;
-      display: none;
-      flex-direction: column;
-      overflow: hidden;
-      animation: fadeInDown 0.2s ease-out forwards;
-    }
-
-    .notification-dropdown.active {
-      display: flex;
-    }
-
-    @keyframes fadeInDown {
-      from {
-        opacity: 0;
-        transform: translateY(-8px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .notif-header {
-      padding: 1rem 1.25rem;
-      background: #f8fafc;
-      border-bottom: 1px solid #e2e8f0;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .notif-header h4 {
-      font-size: 0.9rem;
-      font-weight: 800;
-      color: #0f172a;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin: 0;
-    }
-
-    .notif-header .btn-mark-read {
-      font-size: 0.725rem;
-      color: #0088ff;
-      background: none;
-      border: none;
-      font-weight: 700;
-      cursor: pointer;
-      padding: 0;
-    }
-
-    .notif-header .btn-mark-read:hover {
-      text-decoration: underline;
-    }
-
-    .notif-body {
-      max-height: 320px;
-      overflow-y: auto;
-    }
-
-    .notif-item {
-      display: flex;
-      gap: 0.85rem;
-      padding: 0.85rem 1.25rem;
-      border-bottom: 1px solid #f1f5f9;
-      text-decoration: none;
-      color: inherit;
-      transition: background 0.2s;
-      position: relative;
-    }
-
-    .notif-item:hover {
-      background: #f8fafc;
-    }
-
-    .notif-item.unread {
-      background: #f0f7ff;
-    }
-
-    .notif-item.unread::before {
-      content: '';
-      position: absolute;
-      left: 6px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #0088ff;
-    }
-
-    .notif-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.9rem;
-      flex-shrink: 0;
-    }
-
-    .notif-icon.red { background: #fef2f2; color: #ef4444; }
-    .notif-icon.blue { background: #eaf4ff; color: #0088ff; }
-    .notif-icon.orange { background: #fff7ed; color: #f97316; }
-
-    .notif-content {
-      flex: 1;
-    }
-
-    .notif-title {
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: #1e293b;
-      margin-bottom: 0.15rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .notif-desc {
-      font-size: 0.75rem;
-      color: #64748b;
-      line-height: 1.35;
-      margin-bottom: 0.3rem;
-    }
-
-    .notif-time {
-      font-size: 0.65rem;
-      font-weight: 600;
-      color: #94a3b8;
-    }
-
-    .notif-footer {
-      padding: 0.75rem;
-      background: #f8fafc;
-      border-top: 1px solid #e2e8f0;
-      text-align: center;
-    }
-
-    .notif-footer a {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: #0088ff;
-      text-decoration: none;
-    }
-
-    .notif-footer a:hover {
-      text-decoration: underline;
-    }
-
-    .no-notif-msg {
-      padding: 2rem 1rem;
-      text-align: center;
-      color: #94a3b8;
-      font-size: 0.8rem;
-      display: none;
-    }
-  </style>
+  <link rel="stylesheet" href="../cso-notifications.css">
   <link rel="stylesheet" href="../../assets/css/common.css">
 </head>
 
@@ -266,31 +58,13 @@
             <span class="welcome-hi">Good morning,</span>
             <span class="welcome-name">Officer</span>
           </div>
-          <div class="officer-status-picker" data-status-picker>
-            <span class="status-indicator-dot active" data-status-dot></span>
-            <select class="status-select" data-status-select title="Change your active status">
-              <option value="On Active">On Active</option>
-              <option value="On Leave">On Leave</option>
-            </select>
-          </div>
         </div>
 
         <div class="topbar-right">
           <div class="time-display">
             <span id="current-time" class="time-text">--:--:-- PM</span>
             <span id="current-date" class="date-text">-- ---- ----</span>
-            <script>
-              (function tickClock() {
-                function update() {
-                  var t = document.getElementById('current-time');
-                  var d = document.getElementById('current-date');
-                  if (t) t.textContent = new Date().toLocaleTimeString('en-US', { hour12: true });
-                  if (d) d.textContent = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase();
-                }
-                update();
-                setInterval(update, 1000);
-              })();
-            </script>
+            
           </div>
 
           <!-- NOTIFICATION CONTAINER WITH DROPDOWN -->
@@ -460,7 +234,7 @@
           </div>
           <div class="form-group">
             <label for="oic-phone">Phone Number</label>
-            <input type="tel" id="oic-phone" placeholder="+94 77 123 4567" required />
+            <input type="tel" id="oic-phone" placeholder="e.g., 0771234567" pattern="\d{10}" maxlength="10" title="Phone number must be exactly 10 digits" required />
           </div>
         </div>
 
@@ -488,8 +262,7 @@
             <label for="oic-status">Account Status</label>
             <select id="oic-status" required>
               <option value="Active">Active</option>
-              <option value="On Leave">On Leave</option>
-              <option value="Suspended">Suspended</option>
+              <option value="Deactivated">Deactivate</option>
             </select>
           </div>
         </div>
@@ -515,7 +288,7 @@
           <p style="font-size: 0.85rem; color: #64748b;">
             Upload a <strong>.CSV</strong> or <strong>.XLSX</strong> spreadsheet containing OIC accounts. Download our standard format template to ensure column names match correctly.
           </p>
-          <a href="#" style="font-size: 0.82rem; color: #1d4ed8; text-decoration: underline; font-weight: 600; display: inline-block; margin-top: 6px;">
+          <a href="#" onclick="downloadOicCsvTemplate(event)" style="font-size: 0.82rem; color: #1d4ed8; text-decoration: underline; font-weight: 600; display: inline-block; margin-top: 6px;">
             <i class="fa-solid fa-download"></i> Download CSV Template Sheet
           </a>
         </div>
@@ -567,6 +340,11 @@
         </div>
 
         <div class="form-group">
+          <label for="msg-title">Directive Title / Briefing Subject</label>
+          <input type="text" id="msg-title" placeholder="e.g., Heightened Patrols during Convocation Week" required>
+        </div>
+
+        <div class="form-group">
           <label for="msg-priority">Priority Level</label>
           <select id="msg-priority">
             <option value="Routine">Routine Directive</option>
@@ -588,73 +366,9 @@
     </div>
   </div>
 
-  <!-- MODAL 4: RECOMMEND ACTIVITIES MODAL -->
-  <div class="modal-overlay" id="recommendModal">
-    <div class="modal-container">
-      <div class="modal-header">
-        <h3><i class="fa-solid fa-lightbulb"></i> Recommend CSO Security Activities</h3>
-        <button class="close-btn" onclick="closeModal('recommendModal')">&times;</button>
-      </div>
-      <form onsubmit="handleSendRecommendation(event)">
-        <input type="hidden" id="rec-oic-id">
-        <div class="form-group">
-          <label for="rec-oic-name">Target Officer</label>
-          <input type="text" id="rec-oic-name" readonly class="input-readonly">
-        </div>
+  <script src="manageOic.js?v=1.0.3"></script>
 
-        <div class="form-group">
-          <label for="rec-activity-type">Select Recommended CSO Strategic Activity</label>
-          <select id="rec-activity-type" onchange="populateActivityDetails()">
-            <option value="Conduct Night Patrol & Gate Audit">Conduct Night Patrol & Gate Audit</option>
-            <option value="Review Sector Incident Reports">Review Sector Incident Reports</option>
-            <option value="Inspect Visitor & Vehicle Pass Logs">Inspect Visitor & Vehicle Pass Logs</option>
-            <option value="Assign & Reallocate JSO Staff">Assign & Reallocate JSO Staff</option>
-            <option value="Audit Lost & Found Claims">Audit Lost & Found Claims</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="rec-details">Recommendation Details & Timeline</label>
-          <textarea id="rec-details" rows="4" required></textarea>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn-secondary" onclick="closeModal('recommendModal')">Cancel</button>
-          <button type="submit" class="btn-primary"><i class="fa-solid fa-check-double"></i> Send Recommendation</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <script src="manageOic.js?v=1.0.2"></script>
-
-  <!-- NOTIFICATION INTERACTION SCRIPT -->
-  <script>
-    function toggleNotifications(event) {
-      event.stopPropagation();
-      const dropdown = document.getElementById('notificationDropdown');
-      dropdown.classList.toggle('active');
-    }
-
-    function markAllAsRead() {
-      const unreadItems = document.querySelectorAll('.notif-item.unread');
-      unreadItems.forEach(item => item.classList.remove('unread'));
-      
-      const badge = document.getElementById('notifBadge');
-      if (badge) {
-        badge.style.display = 'none';
-      }
-    }
-
-    // Close dropdown when clicking outside
-    document.addEventListener('click', function (e) {
-      const dropdown = document.getElementById('notificationDropdown');
-      const btn = document.getElementById('notificationBtn');
-      if (dropdown && !dropdown.contains(e.target) && !btn.contains(e.target)) {
-        dropdown.classList.remove('active');
-      }
-    });
-  </script>
+  <script src="../cso-notifications.js"></script>
   <script src="../csoHeader.js?v=1.0.6"></script>
 </body>
 </html>

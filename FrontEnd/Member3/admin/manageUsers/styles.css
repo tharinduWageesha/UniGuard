@@ -643,6 +643,18 @@ body {
     border-color: #b3d7ff;
 }
 
+.btn-icon.deactivate:hover {
+    background: #fff7ed;
+    color: #ea580c;
+    border-color: #fdba74;
+}
+
+.btn-icon.reactivate:hover {
+    background: #f0fdf4;
+    color: #16a34a;
+    border-color: #86efac;
+}
+
 .btn-icon.delete:hover {
     background: #fef2f2;
     color: var(--accent-red);

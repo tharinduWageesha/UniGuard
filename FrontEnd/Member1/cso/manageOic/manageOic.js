@@ -13,6 +13,13 @@ document.addEventListener("DOMContentLoaded", () => {
     initLiveClock();
   }
   fetchOicUsers();
+
+  const phoneInput = document.getElementById('oic-phone');
+  if (phoneInput) {
+    phoneInput.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+    });
+  }
 });
 
 // Fetch OIC accounts directly from MySQL Database via API
@@ -74,8 +81,7 @@ function renderOicTable(dataToRender = oicData) {
     const tr = document.createElement('tr');
     tr.setAttribute('data-id', oic.id);
 
-    const statusClass = (oic.status || '').toLowerCase() === 'active' ? 'status-active' :
-                        (oic.status || '').toLowerCase() === 'on leave' ? 'status-leave' : 'status-suspended';
+    const statusClass = (oic.status || '').toLowerCase() === 'active' ? 'status-active' : 'status-suspended';
 
     tr.innerHTML = `
       <td>
@@ -97,15 +103,18 @@ function renderOicTable(dataToRender = oicData) {
           <button class="btn-icon" title="Edit OIC Account" onclick="openEditModal(${oic.id})">
             <i class="fa-solid fa-pen-to-square"></i>
           </button>
-          <button class="btn-icon" title="Send Directive" onclick="openMessageModal(${oic.id})">
+          <button class="btn-icon" title="Message OIC" onclick="openMessageModal(${oic.id})">
             <i class="fa-solid fa-paper-plane"></i>
           </button>
-          <button class="btn-icon" title="Recommend Activities" onclick="openRecommendModal(${oic.id})">
-            <i class="fa-solid fa-lightbulb"></i>
-          </button>
-          <button class="btn-icon danger" title="Delete OIC Account" onclick="deleteOic(${oic.id})">
-            <i class="fa-solid fa-trash-can"></i>
-          </button>
+          ${oic.status === 'Active' ? `
+            <button class="btn-icon" title="Deactivate Account (Preserves Audit Logs)" onclick="toggleOicStatus(${oic.id})">
+              <i class="fa-solid fa-user-slash" style="color: #ea580c;"></i>
+            </button>
+          ` : `
+            <button class="btn-icon" title="Reactivate Account" onclick="toggleOicStatus(${oic.id})">
+              <i class="fa-solid fa-user-check" style="color: #10b981;"></i>
+            </button>
+          `}
         </div>
       </td>
     `;
@@ -178,13 +187,19 @@ function openEditModal(id) {
   const oic = oicData.find(u => String(u.id) === String(id));
   if (!oic) return;
 
+  let rawPhone = oic.phone !== 'N/A' ? oic.phone : '';
+  let cleanPhone = rawPhone.replace(/\D/g, '');
+  if (cleanPhone.startsWith('94') && cleanPhone.length === 11) {
+    cleanPhone = '0' + cleanPhone.slice(2);
+  }
+
   document.getElementById('oic-id').value = oic.id;
   document.getElementById('oic-name').value = oic.name;
   document.getElementById('oic-badge').value = oic.badge;
-  document.getElementById('oic-phone').value = oic.phone !== 'N/A' ? oic.phone : '';
+  document.getElementById('oic-phone').value = cleanPhone.slice(0, 10);
   document.getElementById('oic-email').value = oic.email;
   document.getElementById('oic-dept').value = oic.department;
-  document.getElementById('oic-status').value = oic.status;
+  document.getElementById('oic-status').value = (oic.status || '').toLowerCase() === 'active' ? 'Active' : 'Deactivated';
 
   document.getElementById('modalTitle').textContent = 'Edit OIC Account';
   openModal('oicModal');
@@ -199,6 +214,12 @@ async function handleFormSubmit(event) {
   const email = document.getElementById('oic-email').value.trim();
   const dept = document.getElementById('oic-dept').value;
   const status = document.getElementById('oic-status').value;
+
+  if (!/^\d{10}$/.test(phone)) {
+    alert("Phone number must contain exactly 10 digits (digits only, e.g., 0771234567).");
+    document.getElementById('oic-phone').focus();
+    return;
+  }
 
   const nameParts = fullName.split(' ');
   const fname = nameParts[0] || fullName;
@@ -224,7 +245,7 @@ async function handleFormSubmit(event) {
       payload.id = parseInt(id);
       url = '/Uniguard/BackEnd/index.php?action=update_user';
     } else {
-      payload.password = 'Oic123!';
+      payload.password = '1234uniguard';
     }
 
     const res = await fetch(url, {
@@ -247,37 +268,66 @@ async function handleFormSubmit(event) {
   }
 }
 
-async function deleteOic(id) {
+async function toggleOicStatus(id) {
   const oic = oicData.find(u => String(u.id) === String(id));
   const oicName = oic ? oic.name : 'this officer';
+  const isActive = (oic && oic.status === 'Active');
+  const actionName = isActive ? 'deactivate' : 'reactivate';
+  const targetStatus = isActive ? 'Deactivated' : 'Active';
 
-  if (!confirm(`Are you sure you want to delete the OIC account for "${oicName}"?`)) {
+  const confirmMsg = isActive
+    ? `Are you sure you want to deactivate the OIC account for "${oicName}"?\n\nLogin access will be blocked, but all historical incident assignments and shift logs will remain preserved.`
+    : `Are you sure you want to reactivate the OIC account for "${oicName}"?\n\nFull portal access will be restored.`;
+
+  if (!confirm(confirmMsg)) {
     return;
   }
 
   try {
-    const res = await fetch('/Uniguard/BackEnd/index.php?action=delete_user', {
+    const res = await fetch('/Uniguard/BackEnd/index.php?action=toggle_user_status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: id, role: 'OIC' })
+      body: JSON.stringify({ id: id, role: 'OIC', status: targetStatus })
     });
 
     const result = await res.json();
     if (result.status === 'success') {
       await fetchOicUsers();
-      alert('OIC account deleted successfully.');
+      alert(result.message || `OIC account ${actionName}d successfully.`);
     } else {
-      alert(result.message || 'Failed to delete OIC account.');
+      alert(result.message || `Failed to ${actionName} OIC account.`);
     }
   } catch (err) {
-    console.error('Error deleting OIC account:', err);
+    console.error('Error updating OIC status:', err);
     alert('Server connection error.');
   }
 }
 
+// Retain alias
+window.deleteOic = toggleOicStatus;
+
 /* ==========================================
    BULK UPLOAD MODAL & HANDLERS
    ========================================== */
+function downloadOicCsvTemplate(event) {
+  if (event) event.preventDefault();
+  const csvRows = [
+    "Full Name,Official Email,Service Badge ID,Phone Number,Assigned Sector",
+    "K.L. Ranasinghe,ranasinghe@uniguard.lk,OIC-1025,0771234567,Main Gate Complex",
+    "S.M. Fernando,fernando@uniguard.lk,OIC-1026,0712345678,Science Block & Laboratories"
+  ];
+  const blob = new Blob(["\uFEFF" + csvRows.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "uniguard_oic_import_template.csv";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+window.downloadOicCsvTemplate = downloadOicCsvTemplate;
+
 function openBulkUploadModal() {
   const form = document.getElementById("bulkUploadForm");
   if (form) form.reset();
@@ -344,7 +394,7 @@ async function handleBulkUploadSubmit(event) {
               lname: lname,
               email: email,
               username: email,
-              password: 'Oic123!',
+              password: '1234uniguard',
               role: 'OIC',
               status: 'Active',
               meta_data: { badge_id: badge, phone: phone, assigned_sector: dept }
@@ -370,60 +420,78 @@ function openMessageModal(id) {
   const oic = oicData.find((item) => String(item.id) === String(id));
   if (!oic) return;
 
+  if (window.UniGuardChat && typeof window.UniGuardChat.openWith === 'function') {
+    window.UniGuardChat.openWith('oic', oic.id);
+    return;
+  }
+
   const dept = oic.department || 'Unassigned';
   document.getElementById("msg-oic-id").value = oic.id;
   document.getElementById("msg-oic-name").value = `${oic.name} (${dept})`;
+  const titleInput = document.getElementById("msg-title");
+  if (titleInput) titleInput.value = "";
   document.getElementById("msg-content").value = "";
+  const prioritySelect = document.getElementById("msg-priority");
+  if (prioritySelect) prioritySelect.value = "Routine";
   openModal("messageModal");
 }
 
-function handleSendMessage(event) {
+async function handleSendMessage(event) {
   event.preventDefault();
-  const name = document.getElementById("msg-oic-name").value;
+  const oicId = document.getElementById("msg-oic-id").value;
+  const oic = oicData.find((item) => String(item.id) === String(oicId));
+  const oicName = oic ? oic.name : document.getElementById("msg-oic-name").value;
+  const oicEmail = oic ? oic.email : '';
+  const oicSector = oic ? oic.department : '';
+  const title = document.getElementById("msg-title") ? document.getElementById("msg-title").value.trim() : "Operational Directive";
+  const priority = document.getElementById("msg-priority").value;
+  const content = document.getElementById("msg-content").value.trim();
 
-  dispatchedDirectivesCount++;
-  localStorage.setItem("uniguard_dispatched_count", dispatchedDirectivesCount);
-  closeModal("messageModal");
+  if (!title || !content) {
+    alert("Please provide both a directive title and message details.");
+    return;
+  }
 
-  alert(`Directive successfully dispatched to ${name}.`);
-}
+  const submitBtn = event.target.querySelector('button[type="submit"]');
+  const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Dispatching...';
+  }
 
-/* ==========================================
-   RECOMMENDATIONS LOGIC
-   ========================================== */
-function openRecommendModal(id) {
-  const oic = oicData.find((item) => String(item.id) === String(id));
-  if (!oic) return;
+  try {
+    const res = await fetch('/Uniguard/BackEnd/index.php?action=create_directive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        oic_id: parseInt(oicId),
+        oic_name: oicName,
+        oic_email: oicEmail,
+        oic_sector: oicSector,
+        title: title,
+        priority: priority,
+        details: content
+      })
+    });
 
-  document.getElementById("rec-oic-id").value = oic.id;
-  document.getElementById("rec-oic-name").value = `${oic.name} (${oic.department})`;
-  populateActivityDetails();
-  openModal("recommendModal");
-}
-
-function populateActivityDetails() {
-  const type = document.getElementById("rec-activity-type").value;
-  const detailsArea = document.getElementById("rec-details");
-  if (!detailsArea) return;
-
-  const templates = {
-    "Conduct Night Patrol & Gate Audit": "Perform comprehensive night patrol across sector gates between 22:00 and 04:00. Verify entry logs, badge checks, and lock status.",
-    "Review Sector Incident Reports": "Review all recent security incident submissions in your assigned sector. Submit summary report to CSO office.",
-    "Inspect Visitor & Vehicle Pass Logs": "Audit visitor pass registrations and high-frequency vehicle passes at main sector checkpoints.",
-    "Assign & Reallocate JSO Staff": "Re-evaluate JSO roster distribution to address high-traffic zones during upcoming events.",
-    "Audit Lost & Found Claims": "Conduct weekly audit of unclaimed lost and found items in sector security booth."
-  };
-
-  detailsArea.value = templates[type] || "Please execute specified strategic activity and submit confirmation report.";
-}
-
-function handleSendRecommendation(event) {
-  event.preventDefault();
-  const name = document.getElementById("rec-oic-name").value;
-  const type = document.getElementById("rec-activity-type").value;
-
-  closeModal("recommendModal");
-  alert(`Strategic recommendation "${type}" sent successfully to ${name}.`);
+    const result = await res.json();
+    if (result.status === 'success') {
+      dispatchedDirectivesCount++;
+      localStorage.setItem("uniguard_dispatched_count", dispatchedDirectivesCount);
+      closeModal("messageModal");
+      alert(result.message || `Directive successfully dispatched to ${oicName} in real time!`);
+    } else {
+      alert(result.message || 'Failed to dispatch directive.');
+    }
+  } catch (err) {
+    console.error('Error dispatching directive:', err);
+    alert('Server connection error. Please try again.');
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalBtnHtml;
+    }
+  }
 }
 
 /* Logout Button Helper */

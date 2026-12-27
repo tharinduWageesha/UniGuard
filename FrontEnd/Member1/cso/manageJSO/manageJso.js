@@ -3,7 +3,6 @@
    ========================================== */
 
 let jsoData = [];
-let dispatchedDirectivesCount = parseInt(localStorage.getItem("uniguard_jso_dispatched_count")) || 8;
 
 /* ==========================================
    LIFECYCLE & INITIALIZATION
@@ -78,8 +77,7 @@ function renderJsoTable(dataToRender = jsoData) {
     const dept = jso.department || "Unassigned";
     const status = jso.status || "Active";
 
-    const statusClass = status.toLowerCase() === 'active' ? 'status-active' :
-                        status.toLowerCase() === 'on leave' ? 'status-leave' : 'status-suspended';
+    const statusClass = status.toLowerCase() === 'active' ? 'status-active' : 'status-suspended';
 
     tr.innerHTML = `
       <td>
@@ -104,18 +102,18 @@ function renderJsoTable(dataToRender = jsoData) {
       </td>
       <td class="text-right" style="white-space: nowrap;">
         <div class="action-btns" style="display: flex; justify-content: flex-end; gap: 6px;">
-          <button class="btn-icon" title="Dispatch Field Duty Instructions" onclick="openRecommendModal(${jso.id})">
-            <i class="fa-solid fa-shield-halved" style="color: #8b5cf6;"></i>
-          </button>
-          <button class="btn-icon" title="Send Directive" onclick="openMessageModal(${jso.id})">
-            <i class="fa-solid fa-paper-plane" style="color: #0088ff;"></i>
-          </button>
           <button class="btn-icon" title="Edit Account" onclick="openEditModal(${jso.id})">
             <i class="fa-solid fa-pen-to-square" style="color: #10b981;"></i>
           </button>
-          <button class="btn-icon delete" title="Delete Account" onclick="deleteJso(${jso.id})">
-            <i class="fa-solid fa-trash" style="color: #ef4444;"></i>
-          </button>
+          ${jso.status === 'Active' ? `
+            <button class="btn-icon" title="Deactivate Account (Preserves Audit Logs)" onclick="toggleJsoStatus(${jso.id})">
+              <i class="fa-solid fa-user-slash" style="color: #ea580c;"></i>
+            </button>
+          ` : `
+            <button class="btn-icon" title="Reactivate Account" onclick="toggleJsoStatus(${jso.id})">
+              <i class="fa-solid fa-user-check" style="color: #10b981;"></i>
+            </button>
+          `}
         </div>
       </td>
     `;
@@ -127,15 +125,16 @@ function renderJsoTable(dataToRender = jsoData) {
 
 function updateMetrics() {
   const totalCountElem = document.getElementById("total-jso-count");
-  const shiftCountElem = document.getElementById("active-shift-count");
-  const msgCountElem = document.getElementById("messages-sent-count");
+  const deptCountElem = document.getElementById("assigned-dept-count") || document.getElementById("active-shift-count");
+  const activeCountElem = document.getElementById("active-jso-count") || document.getElementById("messages-sent-count");
 
   if (totalCountElem) totalCountElem.textContent = jsoData.length;
 
-  const activeOfficers = jsoData.filter((j) => (j.status || '').toLowerCase() === "active");
+  const depts = new Set(jsoData.map((j) => j.department).filter(Boolean));
+  if (deptCountElem) deptCountElem.textContent = depts.size;
 
-  if (shiftCountElem) shiftCountElem.textContent = activeOfficers.length;
-  if (msgCountElem) msgCountElem.textContent = dispatchedDirectivesCount;
+  const activeOfficers = jsoData.filter((j) => (j.status || '').toLowerCase() === "active");
+  if (activeCountElem) activeCountElem.textContent = activeOfficers.length;
 }
 
 function setupSearchInput() {
@@ -210,7 +209,7 @@ function openEditModal(id) {
   document.getElementById("jso-dept").value = jso.department || "Unassigned";
 
   const statusElem = document.getElementById("jso-status");
-  if (statusElem) statusElem.value = jso.status || "Active";
+  if (statusElem) statusElem.value = (jso.status || "").toLowerCase() === "active" ? "Active" : "Deactivated";
 
   openModal("jsoModal");
 }
@@ -263,7 +262,7 @@ async function handleFormSubmit(event) {
         lname: lname,
         email: email,
         username: email,
-        password: 'Password123!',
+        password: '1234uniguard',
         role: 'JSO',
         status: status,
         meta_data: {
@@ -297,12 +296,20 @@ async function handleFormSubmit(event) {
   }
 }
 
-// Delete JSO Account from MySQL Database
-async function deleteJso(id) {
+// Soft Delete / Toggle JSO Account Status
+async function toggleJsoStatus(id) {
   const jso = jsoData.find((item) => String(item.id) === String(id));
   if (!jso) return;
 
-  if (!confirm(`Are you sure you want to permanently delete JSO ${jso.name} (${jso.badge}) from the database?`)) {
+  const isActive = (jso.status === 'Active');
+  const actionName = isActive ? 'deactivate' : 'reactivate';
+  const targetStatus = isActive ? 'Deactivated' : 'Active';
+
+  const confirmMsg = isActive
+    ? `Are you sure you want to deactivate JSO ${jso.name} (${jso.badge})?\n\nLogin access will be disabled, but all historical duty logs and task records will remain preserved.`
+    : `Are you sure you want to reactivate JSO ${jso.name} (${jso.badge})?\n\nThey will regain full portal access.`;
+
+  if (!confirm(confirmMsg)) {
     return;
   }
 
@@ -311,91 +318,53 @@ async function deleteJso(id) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        action: 'delete_user',
+        action: 'toggle_user_status',
         id: parseInt(id),
-        role: 'JSO'
+        role: 'JSO',
+        status: targetStatus
       })
     });
 
     const result = await res.json();
     if (result.status === 'success') {
-      alert(`JSO account deleted successfully.`);
+      alert(result.message || `JSO account ${actionName}d successfully.`);
       await fetchJsoUsers();
     } else {
-      alert(`Failed to delete: ${result.message || 'Server error.'}`);
+      alert(`Failed to ${actionName}: ${result.message || 'Server error.'}`);
     }
   } catch (err) {
-    console.error('Failed to delete JSO:', err);
+    console.error('Failed to update JSO status:', err);
     alert('Failed to communicate with database server.');
   }
 }
 
-/* ==========================================
-   DIRECTIVES & DEPLOYMENTS LOGIC
-   ========================================== */
-function openMessageModal(id) {
-  const jso = jsoData.find((item) => String(item.id) === String(id));
-  if (!jso) return;
+// Retain alias
+window.deleteJso = toggleJsoStatus;
 
-  const dept = jso.department || "Unassigned";
-  document.getElementById("msg-jso-id").value = jso.id;
-  document.getElementById("msg-jso-name").value = `${jso.name} (${dept})`;
-  document.getElementById("msg-content").value = "";
-  openModal("messageModal");
-}
 
-function handleSendMessage(event) {
-  event.preventDefault();
-  const name = document.getElementById("msg-jso-name").value;
-
-  dispatchedDirectivesCount++;
-  localStorage.setItem("uniguard_jso_dispatched_count", dispatchedDirectivesCount);
-  updateMetrics();
-  closeModal("messageModal");
-
-  alert(`Directive successfully dispatched to ${name}.`);
-}
-
-function openRecommendModal(id) {
-  const jso = jsoData.find((item) => String(item.id) === String(id));
-  if (!jso) return;
-
-  document.getElementById("rec-jso-id").value = jso.id;
-  document.getElementById("rec-jso-name").value = `${jso.name} - ${jso.badge}`;
-  populateActivityDetails();
-  openModal("recommendModal");
-}
-
-function populateActivityDetails() {
-  const type = document.getElementById("rec-activity-type").value;
-  const textarea = document.getElementById("rec-details");
-
-  const defaultTemplates = {
-    "Main Gate Access & Barcode Audit": "Perform strict QR/Barcode card verification for all incoming student and staff vehicles. Report unauthorized entries immediately.",
-    "Perimeter Building Security Sweep": "Conduct hourly security perimeter sweeps around key campus structures and verify all access doors are secured.",
-    "Exam Center / Hall Guard Duty": "Maintain static guard position outside exam halls. Restrict entry to authorized cardholders and exam supervisors only.",
-    "Overnight Vehicle Log Audit": "Log all overnight parked vehicles and report unregistered license plates before morning shift handover.",
-    "Escort & Special Event Security": "Provide VIP security escort and maintain crowd control protocols at the assigned event venue."
-  };
-
-  textarea.value = defaultTemplates[type] || "";
-}
-
-function handleSendRecommendation(event) {
-  event.preventDefault();
-  const name = document.getElementById("rec-jso-name").value;
-
-  dispatchedDirectivesCount++;
-  localStorage.setItem("uniguard_jso_dispatched_count", dispatchedDirectivesCount);
-  updateMetrics();
-  closeModal("recommendModal");
-
-  alert(`Field Duty deployment instructions successfully sent to ${name}.`);
-}
 
 /* ==========================================
    BULK IMPORT LOGIC
    ========================================== */
+function downloadJsoCsvTemplate(event) {
+  if (event) event.preventDefault();
+  const csvRows = [
+    "Full Name,Official Email,Phone Number,Assigned Sector,Service Badge ID",
+    "K.A. Sunimal,sunimal@uniguard.lk,0719876543,Main Gate Complex,JSO-2041",
+    "N.P. Bandara,bandara@uniguard.lk,0778765432,UCSC Sector & Computer Labs,JSO-2042"
+  ];
+  const blob = new Blob(["\uFEFF" + csvRows.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "uniguard_jso_import_template.csv";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+window.downloadJsoCsvTemplate = downloadJsoCsvTemplate;
+
 function handleFileSelect(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -461,7 +430,7 @@ async function handleBulkUploadSubmit(event) {
               lname: lname,
               email: email,
               username: email,
-              password: 'Password123!',
+              password: '1234uniguard',
               role: 'JSO',
               status: 'Active',
               meta_data: {

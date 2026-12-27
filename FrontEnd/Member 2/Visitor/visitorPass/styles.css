@@ -32,7 +32,25 @@
 
     letter-spacing: 1.4px;
 
-    margin-bottom: 14px;
+    margin-bottom: 12px;
+}
+
+/* Visitor Photo on Pass */
+.pass-avatar-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.pass-avatar-img {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2.5px solid #2563a9;
+    box-shadow: 0 2px 8px rgba(37, 99, 169, 0.16);
+    background-color: #f8fafc;
 }
 
 .barcode-wrapper {
@@ -220,4 +238,88 @@
   font-size:17px;
   font-weight:800;
   color:var(--color-primary);
+}
+
+/* ==========================================
+   PRINT STYLESHEET - PRINT ONLY THE PASS CARD
+   ========================================== */
+@media print {
+  @page {
+    size: auto;
+    margin: 15mm;
+  }
+
+  /* Hide entire page shell, navigation, header, guidelines, footer */
+  .sidebar,
+  .topbar,
+  .page-banner,
+  .app-footer,
+  .panel-header,
+  .activity-list,
+  .table-wrap,
+  .panel.section-gap,
+  .panel:not(#passCard),
+  #passCard > div:first-child,
+  #passCard .pass-table-wrapper,
+  #passCard .data-table,
+  #passCard .form-actions {
+    display: none !important;
+  }
+
+  body,
+  html,
+  .app-shell,
+  .main-content,
+  .page-body,
+  .grid-2,
+  #passCard {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    display: block !important;
+    width: 100% !important;
+  }
+
+  .barcode-box {
+    display: block !important;
+    position: static !important;
+    margin: 30px auto !important;
+    width: 340px !important;
+    max-width: 90% !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+    padding: 22px !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    page-break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .barcode-title {
+    color: #2563a9 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .pass-avatar-wrap {
+    display: flex !important;
+    justify-content: center !important;
+    margin-bottom: 12px !important;
+  }
+
+  .pass-avatar-img {
+    width: 68px !important;
+    height: 68px !important;
+    border-radius: 50% !important;
+    border: 2px solid #2563a9 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .barcode-wrapper {
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
 }

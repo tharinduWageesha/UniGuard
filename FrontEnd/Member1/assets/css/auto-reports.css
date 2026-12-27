@@ -1,0 +1,450 @@
+/* =========================================================
+   UniGuard Automated AI Security Reports — Balanced Minimal UI
+   Scoped strictly to .ar-* classes so sidebar & topbar CSS
+   stay 100% untouched.
+   ========================================================= */
+
+.ar-wrap {
+  max-width: 1080px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Top Row: Title + Compact Controls */
+.ar-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ar-topbar h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+
+.ar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ar-segment {
+  display: inline-flex;
+  background: #e2e8f0;
+  border-radius: 6px;
+  padding: 2px;
+}
+
+.ar-seg-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ar-seg-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.ar-select {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.8rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.ar-select:focus {
+  border-color: #1e40af;
+}
+
+.ar-sector-text {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  padding: 5px 10px;
+  border-radius: 5px;
+}
+
+.ar-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ar-btn:hover {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.ar-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ar-btn-primary {
+  background: #1e40af;
+  border-color: #1e40af;
+  color: #ffffff;
+}
+
+.ar-btn-primary:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+/* Main Report Sheet */
+.ar-sheet {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.ar-doc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  flex-wrap: wrap;
+}
+
+.ar-doc-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 4px;
+}
+
+.ar-doc-meta {
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.ar-risk {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.ar-risk-low      { background: #dcfce7; color: #166534; }
+.ar-risk-moderate { background: #fef3c7; color: #92400e; }
+.ar-risk-elevated { background: #ffedd5; color: #9a3412; }
+.ar-risk-high     { background: #fee2e2; color: #991b1b; }
+
+/* 5 Clean KPI Strip (4-col variant for Executive UM) */
+.ar-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.ar-stats.ar-stats-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ar-stat {
+  padding: 16px 20px;
+  border-right: 1px solid #f1f5f9;
+}
+
+.ar-stat:last-child {
+  border-right: none;
+}
+
+.ar-stat-lbl {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.ar-stat-val {
+  font-size: 1.38rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.15;
+}
+
+.ar-stat-sub {
+  font-size: 0.73rem;
+  color: #64748b;
+  margin-top: 3px;
+}
+
+/* Charts Row (2-Column Balanced) */
+.ar-charts {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.ar-chart-box {
+  padding: 18px 24px;
+}
+
+.ar-chart-box:first-child {
+  border-right: 1px solid #f1f5f9;
+}
+
+.ar-section-lbl {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 12px;
+}
+
+/* Pure CSS Vertical Timeline Chart */
+.ar-timeline {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 120px;
+  padding-top: 10px;
+}
+
+.ar-tcol {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.ar-tval {
+  font-size: 0.69rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.ar-tbar-wrap {
+  width: 100%;
+  max-width: 28px;
+  height: 76px;
+  background: #f1f5f9;
+  border-radius: 3px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.ar-tbar {
+  width: 100%;
+  background: #1e40af;
+  border-radius: 3px 3px 0 0;
+  min-height: 2px;
+  transition: height 0.25s ease;
+}
+
+.ar-tlabel {
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+/* Pure CSS Horizontal Breakdown Bars */
+.ar-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ar-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ar-bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: #334155;
+}
+
+.ar-bar-track {
+  height: 7px;
+  background: #f1f5f9;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.ar-bar-fill {
+  height: 100%;
+  background: #2563eb;
+  border-radius: 4px;
+}
+
+/* AI Summary & Recommendations */
+.ar-ai-section {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ar-summary {
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: #334155;
+  margin: 0;
+}
+
+.ar-points {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ar-points li {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #334155;
+}
+
+/* Compact Archive List */
+.ar-archive {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 14px 22px;
+}
+
+.ar-archive-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #475569;
+  margin: 0 0 8px;
+}
+
+.ar-archive-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  margin: 0 -10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: #334155;
+}
+
+.ar-archive-row:hover {
+  background: #f8fafc;
+}
+
+.ar-archive-row.active {
+  background: #eff6ff;
+  color: #1e40af;
+  font-weight: 600;
+}
+
+.ar-archive-meta {
+  font-size: 0.75rem;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.ar-loading,
+.ar-muted {
+  padding: 24px 0;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 960px) {
+  .ar-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ar-stat {
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .ar-charts {
+    grid-template-columns: 1fr;
+  }
+  .ar-chart-box:first-child {
+    border-right: none;
+    border-bottom: 1px solid #f1f5f9;
+  }
+}
+
+@media (max-width: 600px) {
+  .ar-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    height: auto !important;
+  }
+  .sidebar,
+  .topbar,
+  .ar-topbar,
+  .ar-archive,
+  .footer,
+  .app-footer {
+    display: none !important;
+  }
+  .main-wrapper,
+  .main-content {
+    margin-left: 0 !important;
+  }
+  .dashboard-content,
+  .page-body {
+    padding: 0 !important;
+  }
+  .ar-wrap {
+    max-width: 100%;
+  }
+  .ar-sheet {
+    border: none !important;
+  }
+  .ar-stats {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+  .ar-stats.ar-stats-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+  .ar-charts {
+    grid-template-columns: 1.25fr 1fr !important;
+  }
+}

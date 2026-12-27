@@ -80,6 +80,66 @@ function initNotifDropdown() {
       dropdown.classList.remove("open");
     }
   });
+
+  // Load real-time UM notifications initially and poll every 30s
+  loadUmNotifications(btn, dropdown);
+  setInterval(() => loadUmNotifications(btn, dropdown), 30000);
+}
+
+async function loadUmNotifications(btn, dropdown) {
+  try {
+    const res = await fetch("/Uniguard/BackEnd/index.php?action=get_um_notifications");
+    const json = await res.json();
+    if (!res.ok || json.status !== "success" || !Array.isArray(json.data)) return;
+
+    const notifs = json.data;
+    const unread = json.unread_count || 0;
+
+    // Update badge
+    const badge = btn.querySelector(".notif-badge");
+    if (badge) {
+      badge.textContent = unread;
+      badge.style.display = unread > 0 ? "flex" : "none";
+    }
+
+    // Build items HTML
+    const items = notifs.slice(0, 5);
+    let itemsHtml = "";
+    if (items.length === 0) {
+      itemsHtml = `
+        <div class="notif-dropdown-item" style="padding:16px; text-align:center; color:#64748b; font-size:12px;">
+          No new notifications.
+        </div>
+      `;
+    } else {
+      itemsHtml = items.map(n => `
+        <a href="${n.url || '#'}" class="notif-dropdown-item" style="text-decoration:none; color:inherit; display:flex; align-items:flex-start; gap:10px; padding:10px 14px; border-bottom:1px solid #f1f5f9; transition:background 0.15s ease;">
+          <span class="notif-dot" style="background:${n.color || '#2563eb'}; width:8px; height:8px; border-radius:50%; margin-top:5px; flex-shrink:0;"></span>
+          <div style="flex:1; min-width:0;">
+            <p style="margin:0; font-size:12.5px; font-weight:700; color:#1e293b; line-height:1.3;">${n.title}</p>
+            <span style="display:block; font-size:11.5px; color:#475569; margin-top:2px; line-height:1.3;">${n.message}</span>
+            <span style="display:block; font-size:10.5px; color:#94a3b8; margin-top:3px;">${n.time_ago}</span>
+          </div>
+        </a>
+      `).join("");
+    }
+
+    // Render dropdown contents
+    dropdown.innerHTML = `
+      <div class="notif-dropdown-header" style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; border-bottom:1px solid #e2e8f0; font-weight:700; font-size:13px; color:#0f172a;">
+        <span>Notifications</span>
+        <span class="badge badge-info" style="font-size:11px; padding:3px 8px; border-radius:10px;">${unread > 0 ? `${unread} New` : 'All Read'}</span>
+      </div>
+      <div class="notif-dropdown-list" style="max-height:300px; overflow-y:auto;">
+        ${itemsHtml}
+      </div>
+      <a href="../notifications/notifications.html" class="view-all-notifications" style="display:block; text-align:center; padding:10px; font-size:12px; font-weight:700; color:#2563eb; text-decoration:none; border-top:1px solid #e2e8f0; background:#f8fafc;">
+        View All Notifications
+      </a>
+    `;
+  } catch (e) {
+    console.warn("Could not load real-time UM notifications:", e);
+  }
 }
 
 /* ---------- Mobile sidebar toggle ---------- */

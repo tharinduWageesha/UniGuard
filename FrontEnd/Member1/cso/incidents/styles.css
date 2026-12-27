@@ -203,21 +203,31 @@ body {
 }
 
 .time-display {
-    display: flex;
-    flex-direction: column;
-    text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  text-align: right;
+  min-width: 140px;
+  user-select: none;
 }
 
 .time-text {
-    font-weight: 700;
-    font-size: 0.95rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  white-space: nowrap;
 }
 
 .date-text {
-    font-size: 0.65rem;
-    font-weight: 700;
-    color: var(--text-muted);
-    text-transform: uppercase;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  white-space: nowrap;
 }
 
 .notification-icon {
@@ -1020,62 +1030,4 @@ body {
   align-items: center !important;
   gap: 0.6rem !important;
   flex-wrap: wrap !important;
-}
-
-.officer-status-picker {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  background: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
-  border-radius: 20px !important;
-  padding: 3px 10px !important;
-  margin-left: 6px !important;
-  font-size: 0.78rem !important;
-  font-weight: 600 !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important;
-  transition: all 0.2s ease !important;
-  cursor: pointer !important;
-}
-
-.officer-status-picker:hover {
-  border-color: #0088ff !important;
-  box-shadow: 0 2px 5px rgba(0, 136, 255, 0.15) !important;
-}
-
-.status-indicator-dot {
-  width: 9px !important;
-  height: 9px !important;
-  border-radius: 50% !important;
-  display: inline-block !important;
-  flex-shrink: 0 !important;
-  transition: background-color 0.25s ease, box-shadow 0.25s ease !important;
-}
-
-.status-indicator-dot.active {
-  background-color: #10b981 !important;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important;
-}
-
-.status-indicator-dot.leave {
-  background-color: #f59e0b !important;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25) !important;
-}
-
-.status-select {
-  border: none !important;
-  background: transparent !important;
-  font-size: 0.78rem !important;
-  font-weight: 700 !important;
-  color: #1e293b !important;
-  cursor: pointer !important;
-  outline: none !important;
-  font-family: inherit !important;
-  padding-right: 2px !important;
-}
-
-.status-select option {
-  font-weight: 600 !important;
-  color: #1e293b !important;
-  background: #ffffff !important;
 }

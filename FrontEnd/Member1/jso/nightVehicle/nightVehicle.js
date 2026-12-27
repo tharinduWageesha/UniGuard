@@ -1,209 +1,256 @@
 /* ==========================================================
-   JSO — NIGHT VEHICLE ENTRY & EXIT MANAGEMENT
-   Handles direct lookup and logging of night vehicle entry/exit.
+   JSO — NIGHT VEHICLE PASS CHECK (FOR TODAY ONLY)
+   Checks whether a vehicle has a valid approved Night Vehicle
+   Pass for today's date and lists today's valid night passes.
    ========================================================== */
 
-const MOCK_VEHICLE_DIRECTORY = {
-  "VEH-0042": { plate: "CAB-4829", owner: "Prof. K. Samarasinghe", category: "Staff Vehicle" },
-  "CAB-4829": { plate: "CAB-4829", owner: "Prof. K. Samarasinghe", category: "Staff Vehicle" },
-  "VEH-0108": { plate: "WP CAD-1092", owner: "Dr. A. Pathirana", category: "Staff Vehicle" },
-  "WP CAD-1092": { plate: "WP CAD-1092", owner: "Dr. A. Pathirana", category: "Staff Vehicle" },
-  "VEH-0551": { plate: "NC ND-8832", owner: "UCSC Official Van", category: "University Vehicle" },
-  "NC ND-8832": { plate: "NC ND-8832", owner: "UCSC Official Van", category: "University Vehicle" },
+const NV_API_BASE = "/Uniguard/BackEnd/index.php";
+
+let todayValidPasses = [];
+
+document.addEventListener("DOMContentLoaded", async () => {
+  initGreeting();
+  renderTodayLabel();
+  initHandlers();
+  await loadTodayValidNightPasses();
+  setInterval(loadTodayValidNightPasses, 20000);
+});
+
+function getTodayYmd() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function renderTodayLabel() {
+  const el = document.getElementById("todayLabel");
+  if (!el) return;
+  el.textContent = new Date().toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  });
+}
+
+/**
+ * Determine if a night pass record is Approved and valid for today's date.
+ */
+function isNightPassValidForToday(pass) {
+  if (!pass) return false;
+  if (String(pass.pass_type || "").toLowerCase() !== "night") return false;
+  if (String(pass.status || "").toLowerCase() !== "approved") return false;
+
+  const today = getTodayYmd();
+
+  const startDate = pass.night_start_time
+    ? String(pass.night_start_time).slice(0, 10)
+    : (pass.issued_date ? String(pass.issued_date).slice(0, 10) : null);
+
+  const endDate = pass.expire_date
+    ? String(pass.expire_date).slice(0, 10)
+    : (pass.night_end_time ? String(pass.night_end_time).slice(0, 10) : startDate);
+
+  if (startDate && today < startDate) return false;
+  if (endDate && today > endDate) return false;
+  return true;
+}
+
+/**
+ * Load all approved night passes that are valid for TODAY.
+ */
+async function loadTodayValidNightPasses() {
+  const listEl = document.getElementById("todayPassesList");
+  if (!listEl) return;
+
+  try {
+    const res = await fetch(`${NV_API_BASE}?action=get_vehicle_passes&pass_type=night&status=Approved`);
+    const json = await res.json();
+    const allApproved = (res.ok && json.status === "success" && Array.isArray(json.data)) ? json.data : [];
+    todayValidPasses = allApproved.filter(isNightPassValidForToday);
+  } catch (err) {
+    console.error("Failed to load today's night passes:", err);
+  }
+
+  setText("todayPassesCount", todayValidPasses.length);
+
+  if (todayValidPasses.length === 0) {
+    listEl.innerHTML = `<div class="nv-empty">No vehicles have a valid night pass for today.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = todayValidPasses.map((p) => {
+    const plate = p.vehicle_number || p.pass_code || "--";
+    const owner = p.requester_name || "Pass Holder";
+    const role = p.requester_role ? `(${p.requester_role})` : "";
+    const meta = [
+      p.vehicle_type || "Vehicle",
+      p.sector || "Campus",
+      p.expire_date ? `Valid thru ${p.expire_date}` : null
+    ].filter(Boolean).join(" · ");
+
+    return `
+      <div class="nv-row" onclick="quickCheckVehicle('${escapeJs(plate)}')">
+        <span class="nv-plate">${escapeHtml(plate)}</span>
+        <div class="nv-details">
+          <span class="nv-owner">${escapeHtml(owner)} ${escapeHtml(role)}</span>
+          <span class="nv-meta">${escapeHtml(meta)}</span>
+        </div>
+        <span class="nv-valid-pill">Valid Today</span>
+      </div>
+    `;
+  }).join("");
+}
+
+window.quickCheckVehicle = function(plate) {
+  const input = document.getElementById("vehicleInput");
+  if (input) {
+    input.value = plate;
+  }
+  checkNightPassForToday(plate);
 };
 
-let vehicleLog = [
-  { time: "07:15 PM", plate: "WP CAD-1092", owner: "Dr. A. Pathirana", category: "Staff Vehicle", action: "Entry" },
-  { time: "08:30 PM", plate: "NC ND-8832", owner: "UCSC Official Van", category: "University Vehicle", action: "Entry" },
-  { time: "09:10 PM", plate: "CAB-4829", owner: "Prof. K. Samarasinghe", category: "Staff Vehicle", action: "Entry" },
-  { time: "09:45 PM", plate: "WP CAD-1092", owner: "Dr. A. Pathirana", category: "Staff Vehicle", action: "Exit" },
-];
+/**
+ * Check if the given plate/pass code has a valid Night Vehicle Pass for TODAY.
+ */
+async function checkNightPassForToday(rawInput) {
+  const code = (rawInput || "").trim().toUpperCase();
+  if (!code) return;
 
-let currentVehicle = null;
-
-function resolveVehicle(input) {
-  const code = input.trim().toUpperCase();
-  if (MOCK_VEHICLE_DIRECTORY[code]) {
-    return MOCK_VEHICLE_DIRECTORY[code];
+  const btn = document.getElementById("searchBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Checking...";
   }
-  if (!code) return null;
 
-  return {
-    plate: code,
-    owner: "Registered Owner",
-    category: "Visitor / Official",
-  };
-}
+  try {
+    const res = await fetch(`${NV_API_BASE}?action=verify_vehicle_pass&vehicle_no=${encodeURIComponent(code)}`);
+    const json = await res.json();
 
-function updateStats() {
-  const entries = vehicleLog.filter(v => v.action === "Entry").length;
-  const exits = vehicleLog.filter(v => v.action === "Exit").length;
-  const inside = entries - exits;
+    // Look specifically for a night pass in the returned passes
+    const allPasses = Array.isArray(json.all_passes) ? json.all_passes : (json.data ? [json.data] : []);
+    const nightPasses = allPasses.filter((p) => String(p.pass_type || "").toLowerCase() === "night");
+    const validToday = nightPasses.find(isNightPassValidForToday);
 
-  document.getElementById("statInside").innerText = inside >= 0 ? inside : 0;
-  document.getElementById("statEntries").innerText = entries;
-  document.getElementById("statExits").innerText = exits;
-}
+    if (res.ok && json.status === "success" && validToday) {
+      const plate = validToday.vehicle_number || code;
+      const details = [
+        validToday.requester_name || "Pass Holder",
+        validToday.vehicle_type || null,
+        validToday.sector || null,
+        validToday.pass_code || null,
+        validToday.expire_date ? `Valid until ${validToday.expire_date}` : null
+      ].filter(Boolean).join(" · ");
 
-function renderLog() {
-  const tbody = document.getElementById("logTableBody");
-  tbody.innerHTML = vehicleLog
-    .map(
-      (row) => `
-      <tr>
-        <td>${row.time}</td>
-        <td><strong>${row.plate}</strong></td>
-        <td>${row.owner}</td>
-        <td>${row.category}</td>
-        <td><span class="status-pill ${row.action === "Entry" ? "active" : "expired"}">${row.action}</span></td>
-      </tr>`
-    )
-    .join("");
-
-  updateStats();
-}
-
-function showResult(vehicle) {
-  currentVehicle = vehicle;
-  document.getElementById("resultEmpty").style.display = "none";
-  document.getElementById("resultPanel").style.display = "block";
-
-  document.getElementById("resultPlate").innerText = vehicle.plate;
-  document.getElementById("resultOwner").innerText = vehicle.owner;
-  document.getElementById("resultCategory").innerText = vehicle.category;
-}
-
-function recordAction(action) {
-  if (!currentVehicle) return;
-
-  const now = new Date();
-  const timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
-
-  vehicleLog.unshift({
-    time: timeStr,
-    plate: currentVehicle.plate,
-    owner: currentVehicle.owner,
-    category: currentVehicle.category,
-    action: action,
-  });
-
-  renderLog();
-  alert(`Vehicle ${action} recorded for ${currentVehicle.plate} (${currentVehicle.owner}).`);
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  renderLog();
-
-  const searchBtn = document.getElementById("searchBtn");
-  const vehicleInput = document.getElementById("vehicleInput");
-
-  searchBtn.addEventListener("click", () => {
-    const code = vehicleInput.value;
-    if (!code.trim()) {
-      alert("Please enter a vehicle plate or tag number first.");
+      showVerdict(true, plate, "Has Night Pass for Today", details);
       return;
     }
 
-    const vehicle = resolveVehicle(code);
-    showResult(vehicle);
-  });
+    // No valid night pass for today — show a clear, short reason
+    let reason = "This vehicle does not have a night vehicle pass for today.";
+    if (nightPasses.length > 0) {
+      const p = nightPasses[0];
+      const st = String(p.status || "").toLowerCase();
+      if (st === "pending") {
+        reason = "Night pass request is still pending OIC approval (not valid for today).";
+      } else if (st === "rejected") {
+        reason = "Night pass request was rejected.";
+      } else if (st === "approved") {
+        const startDate = p.night_start_time ? String(p.night_start_time).slice(0, 10) : (p.issued_date || "");
+        const endDate = p.expire_date || (p.night_end_time ? String(p.night_end_time).slice(0, 10) : "");
+        const today = getTodayYmd();
+        if (startDate && today < startDate) {
+          reason = `Night pass starts on ${startDate} (not valid for today).`;
+        } else if (endDate && today > endDate) {
+          reason = `Night pass expired on ${endDate}.`;
+        }
+      }
+    }
 
-  vehicleInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
+    const displayPlate = (nightPasses[0]?.vehicle_number) || (json.data?.vehicle_number) || code;
+    showVerdict(false, displayPlate, "No Night Pass for Today", reason);
+  } catch (err) {
+    console.error("Error checking night pass:", err);
+    showVerdict(false, code, "Unable to Verify", "Could not connect to server. Please try again.");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Check Pass";
+    }
+  }
+}
+
+function showVerdict(hasPass, plate, statusText, detailText) {
+  const panel = document.getElementById("verdictPanel");
+  const iconEl = document.getElementById("verdictIcon");
+  if (!panel) return;
+
+  panel.className = `nv-verdict ${hasPass ? "has-pass" : "no-pass"}`;
+  panel.style.display = "flex";
+
+  if (iconEl) {
+    iconEl.innerHTML = hasPass
+      ? '<i class="fa-solid fa-check"></i>'
+      : '<i class="fa-solid fa-xmark"></i>';
+    if (typeof ugRenderIcons === "function") {
+      ugRenderIcons(iconEl);
+    }
+  }
+
+  setText("verdictPlate", plate);
+  setText("verdictStatus", statusText);
+  setText("verdictDetail", detailText);
+}
+
+function initHandlers() {
+  const form = document.getElementById("nvLookupForm");
+  const input = document.getElementById("vehicleInput");
+
+  if (form) {
+    form.addEventListener("submit", (e) => {
       e.preventDefault();
-      searchBtn.click();
+      checkNightPassForToday(input ? input.value : "");
+    });
+  }
+
+  document.getElementById("clearResultBtn")?.addEventListener("click", () => {
+    const panel = document.getElementById("verdictPanel");
+    if (panel) panel.style.display = "none";
+    if (input) {
+      input.value = "";
+      input.focus();
     }
   });
+}
 
-  document.getElementById("recordEntryBtn").addEventListener("click", () => recordAction("Entry"));
-  document.getElementById("recordExitBtn").addEventListener("click", () => recordAction("Exit"));
-});
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.innerText = val;
+}
 
-function updateGreeting() {
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function escapeJs(str) {
+  return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+}
+
+function initGreeting() {
   const elements = document.querySelectorAll(".welcome-hi");
   if (!elements.length) return;
   const hour = new Date().getHours();
   let greetingText = "Good morning";
-  if (hour >= 12 && hour < 17) {
-    greetingText = "Good afternoon";
-  } else if (hour >= 17) {
-    greetingText = "Good evening";
-  }
+  if (hour >= 12 && hour < 17) greetingText = "Good afternoon";
+  else if (hour >= 17) greetingText = "Good evening";
   elements.forEach((el) => {
-    const text = el.textContent || "";
-    const hasComma = text.trim().endsWith(",");
+    const hasComma = (el.textContent || "").trim().endsWith(",");
     el.textContent = greetingText + (hasComma ? "," : "");
   });
 }
-
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", updateGreeting); } else { updateGreeting(); } })();
-
-
-
-(function injectStatusStyle() {
-  if (document.getElementById("ug-status-style")) return;
-  const style = document.createElement("style");
-  style.id = "ug-status-style";
-  style.textContent = `
-    .welcome-greet { display: flex !important; align-items: center !important; gap: 0.6rem !important; flex-wrap: wrap !important; }
-    .officer-status-picker { display: inline-flex !important; align-items: center !important; gap: 6px !important; background: #ffffff !important; border: 1px solid #cbd5e1 !important; border-radius: 20px !important; padding: 3px 10px !important; margin-left: 6px !important; font-size: 0.78rem !important; font-weight: 600 !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important; transition: all 0.2s ease !important; cursor: pointer !important; }
-    .officer-status-picker:hover { border-color: #0088ff !important; box-shadow: 0 2px 5px rgba(0, 136, 255, 0.15) !important; }
-    .status-indicator-dot { width: 9px !important; height: 9px !important; border-radius: 50% !important; display: inline-block !important; flex-shrink: 0 !important; transition: background-color 0.25s ease, box-shadow 0.25s ease !important; }
-    .status-indicator-dot.active { background-color: #10b981 !important; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important; }
-    .status-indicator-dot.leave { background-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25) !important; }
-    .status-select { border: none !important; background: transparent !important; font-size: 0.78rem !important; font-weight: 700 !important; color: #1e293b !important; cursor: pointer !important; outline: none !important; font-family: inherit !important; padding-right: 2px !important; }
-    .status-select option { font-weight: 600 !important; color: #1e293b !important; background: #ffffff !important; }
-  `;
-  document.head.appendChild(style);
-})();
-
-function initOfficerStatus() {
-  const greetContainer = document.querySelector(".welcome-greet");
-  if (!greetContainer) return;
-
-  let picker = greetContainer.querySelector("[data-status-picker]");
-  if (!picker) {
-    picker = document.createElement("div");
-    picker.className = "officer-status-picker";
-    picker.setAttribute("data-status-picker", "");
-    picker.innerHTML = `
-      <span class="status-indicator-dot active" data-status-dot></span>
-      <select class="status-select" data-status-select title="Change your active status">
-        <option value="On Active">On Active</option>
-        <option value="On Leave">On Leave</option>
-      </select>
-    `;
-    greetContainer.appendChild(picker);
-  }
-
-  const select = picker.querySelector("[data-status-select]");
-  const dot = picker.querySelector("[data-status-dot]");
-  if (!select || !dot) return;
-
-  let roleKey = "uniguard_officer_status";
-  const pathStr = window.location.pathname.toLowerCase();
-  if (pathStr.includes("/cso/")) roleKey = "uniguard_status_CSO";
-  else if (pathStr.includes("/oic/")) roleKey = "uniguard_status_OIC";
-  else if (pathStr.includes("/jso/")) roleKey = "uniguard_status_JSO";
-
-  const savedStatus = localStorage.getItem(roleKey) || localStorage.getItem("uniguard_officer_status") || "On Active";
-  select.value = savedStatus;
-  updateDotClass(savedStatus);
-
-  function updateDotClass(val) {
-    if (val === "On Leave") {
-      dot.className = "status-indicator-dot leave";
-    } else {
-      dot.className = "status-indicator-dot active";
-    }
-  }
-
-  select.onchange = function () {
-    const val = select.value;
-    localStorage.setItem(roleKey, val);
-    localStorage.setItem("uniguard_officer_status", val);
-    updateDotClass(val);
-  };
-}
-
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", initOfficerStatus); } else { initOfficerStatus(); } })();

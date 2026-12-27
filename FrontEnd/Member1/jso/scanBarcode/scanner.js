@@ -1,55 +1,9 @@
 /* =========================================================
-   JSO BARCODE & VEHICLE SCANNER CONTROLLER (WITH GATE LOGIC)
+   JSO BARCODE & VEHICLE SCANNER CONTROLLER (WITH REAL-TIME DB)
    ========================================================= */
 
-// Database containing Students, Staff, Visitors, and Registered Vehicles
+// Mock Database fallback for legacy/sample entries
 const MOCK_SECURITY_DATABASE = {
-  // Vehicle Barcodes & License Plates
-  "VEH-WP-CAS4091": {
-    category: "VEHICLE",
-    type: "Staff Vehicle Permit",
-    plateNo: "WP CAS-4091",
-    model: "Toyota Prius (White)",
-    ownerName: "Dr. S.K. Jayawardena",
-    ownerRole: "Senior Lecturer - UCSC",
-    permittedZone: "Zone A (Faculty Parking)",
-    status: "AUTHORIZED",
-    icon: "fa-car"
-  },
-  "CAS-4091": {
-    category: "VEHICLE",
-    type: "Staff Vehicle Permit",
-    plateNo: "WP CAS-4091",
-    model: "Toyota Prius (White)",
-    ownerName: "Dr. S.K. Jayawardena",
-    ownerRole: "Senior Lecturer - UCSC",
-    permittedZone: "Zone A (Faculty Parking)",
-    status: "AUTHORIZED",
-    icon: "fa-car"
-  },
-  "VEH-NP-8832": {
-    category: "VEHICLE",
-    type: "Night Vehicle Permit",
-    plateNo: "WP CB-1290",
-    model: "Nissan Kicks (Black)",
-    ownerName: "Dr. Ruwan Alwis",
-    ownerRole: "Overnight Visitor/Staff",
-    permittedZone: "Overnight Gate 01 Parking",
-    status: "AUTHORIZED",
-    icon: "fa-car-side"
-  },
-  "NP-8832": {
-    category: "VEHICLE",
-    type: "Night Vehicle Permit",
-    plateNo: "WP CB-1290",
-    model: "Nissan Kicks (Black)",
-    ownerName: "Dr. Ruwan Alwis",
-    ownerRole: "Overnight Visitor/Staff",
-    permittedZone: "Overnight Gate 01 Parking",
-    status: "AUTHORIZED",
-    icon: "fa-car-side"
-  },
-  
   // Student & Staff IDs
   "STU-220045A": {
     category: "STUDENT",
@@ -68,30 +22,21 @@ const MOCK_SECURITY_DATABASE = {
     destination: "Computer Center",
     validDate: "Active Staff",
     photo: "https://i.pravatar.cc/100?img=53"
-  },
-
-  // Visitor Passes
-  "VIS-880921": {
-    category: "VISITOR",
-    type: "Visitor Gate Pass",
-    name: "K.V. Wickramasinghe",
-    id: "NIC: 197512984V",
-    destination: "Main Finance Branch",
-    validDate: "30 JUL 2026",
-    photo: "https://i.pravatar.cc/100?img=12"
   }
 };
 
 document.addEventListener("DOMContentLoaded", () => {
   const barcodeForm = document.getElementById("barcodeForm");
   const gateSelect = document.getElementById("gateSelect");
-  const typeBtns = document.querySelectorAll(".scan-type-btn");
+  const inputElem = document.getElementById("barcodeInput");
+  const btnClearScan = document.getElementById("btnClearScan");
+  const quickChips = document.querySelectorAll(".quick-chip");
 
   if (barcodeForm) {
     barcodeForm.addEventListener("submit", processBarcodeScan);
   }
 
-  // Update active gate indicator in banner
+  // Update active gate indicator
   if (gateSelect) {
     gateSelect.addEventListener("change", (e) => {
       const selectedGateDisplay = document.getElementById("selectedGateDisplay");
@@ -101,22 +46,103 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Filter button toggle
-  typeBtns.forEach(btn => {
-    btn.addEventListener("click", () => {
-      typeBtns.forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
+  // Clear / Reset button
+  if (btnClearScan) {
+    btnClearScan.addEventListener("click", () => {
+      resetVerificationState();
+    });
+  }
+
+  // Quick Test Chips
+  quickChips.forEach(chip => {
+    chip.addEventListener("click", () => {
+      const code = chip.dataset.code;
+      if (inputElem && code) {
+        inputElem.value = code;
+        inputElem.focus();
+        if (barcodeForm) {
+          barcodeForm.dispatchEvent(new Event("submit", { cancelable: true }));
+        }
+      }
     });
   });
 
-  const inputElem = document.getElementById("barcodeInput");
   if (inputElem) inputElem.focus();
+
+  // Gate movements search box & clear
+  const gateLogSearch = document.getElementById("gateLogSearch");
+  const btnClearGateSearch = document.getElementById("btnClearGateSearch");
+  let searchDebounceTimer = null;
+
+  if (gateLogSearch) {
+    gateLogSearch.addEventListener("input", (e) => {
+      const val = e.target.value.trim();
+      if (btnClearGateSearch) {
+        btnClearGateSearch.style.display = val ? "inline-flex" : "none";
+      }
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        loadGateMovements(val);
+      }, 300);
+    });
+
+    gateLogSearch.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        clearGateLogSearch();
+      }
+    });
+  }
+
+  if (btnClearGateSearch) {
+    btnClearGateSearch.addEventListener("click", () => {
+      clearGateLogSearch();
+    });
+  }
+
+  // Load last 15 gate movements for today from DB
+  loadGateMovements();
+
+  // Watch for the beginning of a new day (midnight) and auto-refresh
+  initDayChangeWatcher();
 });
+
+/**
+ * Resets the verification details panel back to empty state
+ */
+function resetVerificationState() {
+  const inputElem = document.getElementById("barcodeInput");
+  const detailsContainer = document.getElementById("scanDetailsContainer");
+  const statusBadge = document.getElementById("scanStatusBadge");
+
+  if (inputElem) {
+    inputElem.value = "";
+    inputElem.focus();
+  }
+
+  if (statusBadge) {
+    statusBadge.className = "status-badge ready";
+    statusBadge.innerHTML = `<span class="js-dot"></span> Ready to scan`;
+  }
+
+  if (detailsContainer) {
+    detailsContainer.innerHTML = `
+      <div class="empty-verification-state">
+        <div class="empty-icon-wrap">
+          <i class="fa-solid fa-barcode"></i>
+        </div>
+        <div>
+          <h4>Ready for next scan</h4>
+          <p>Point your barcode scanner or enter a vehicle plate, visitor pass, or university ID above.</p>
+        </div>
+      </div>
+    `;
+  }
+}
 
 /**
  * Handles barcode scan submit
  */
-function processBarcodeScan(event) {
+async function processBarcodeScan(event) {
   event.preventDefault();
 
   const inputElem = document.getElementById("barcodeInput");
@@ -127,74 +153,331 @@ function processBarcodeScan(event) {
   const detailsContainer = document.getElementById("scanDetailsContainer");
   const statusBadge = document.getElementById("scanStatusBadge");
 
-  // Query database
+  statusBadge.className = "status-badge verifying";
+  statusBadge.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Verifying...`;
+
+  // 1. STEP 1: Query Vehicle Passes Database first (e.g., "CP BD-9821", barcode "UGVP-...", or pass code "VP-...")
+  try {
+    const res = await fetch(`/Uniguard/BackEnd/index.php?action=verify_vehicle_pass&vehicle_no=${encodeURIComponent(barcodeValue)}`);
+    const result = await res.json();
+
+    if (res.ok && result.status === "success" && result.data) {
+      renderVehicleScanResult(result.data, result, statusBadge, detailsContainer, inputElem);
+      return;
+    }
+  } catch (err) {
+    console.warn("Vehicle pass verification API error:", err);
+  }
+
+  // 2. STEP 2: Query Visitor Passes Database
+  try {
+    const res = await fetch(`/Uniguard/BackEnd/index.php?action=verify_visitor_pass&pass_id=${encodeURIComponent(barcodeValue)}`);
+    const result = await res.json();
+
+    if (res.ok && result.status === "success" && result.data) {
+      const v = result.data;
+      const isAuthorized = result.authorized === true;
+
+      if (isAuthorized) {
+        statusBadge.className = "status-badge success";
+        statusBadge.innerHTML = `<i class="fa-solid fa-circle-check"></i> ACCESS AUTHORIZED`;
+
+        const visitorPresence = result.presence || { is_inside: false, entry_state: 0 };
+        const isVisitorInside = (visitorPresence.is_inside === true || visitorPresence.entry_state === 1);
+
+        detailsContainer.innerHTML = `
+          <div class="verified-result-box">
+            <div class="result-hero-row">
+              <div class="visitor-hero-card">
+                <i class="fa-solid fa-id-card-clip"></i>
+                <div>
+                  <span class="visitor-ref">${escapeHtml(v.ref_no)}</span>
+                  <h3 class="visitor-name">${escapeHtml(v.full_name)}</h3>
+                </div>
+              </div>
+              <div class="pass-type-badge visitor">
+                <i class="fa-solid fa-user-check"></i> Official Visitor Pass
+              </div>
+            </div>
+
+            <div class="verified-info-grid">
+              <div class="info-cell">
+                <span class="cell-label"><i class="fa-solid fa-id-card"></i> NIC / Contact</span>
+                <strong class="cell-value">${escapeHtml(v.nic)}</strong>
+                <small class="cell-sub">Tel: ${escapeHtml(v.contact_phone || 'N/A')}</small>
+              </div>
+              <div class="info-cell">
+                <span class="cell-label"><i class="fa-solid fa-building"></i> Permitted Area</span>
+                <strong class="cell-value text-indigo">${escapeHtml(v.department)}</strong>
+                <small class="cell-sub">Purpose: ${escapeHtml(v.purpose || 'Official Visit')}</small>
+              </div>
+              <div class="info-cell">
+                <span class="cell-label"><i class="fa-solid fa-calendar-day"></i> Scheduled Visit</span>
+                <strong class="cell-value">${v.visit_date} at ${v.visit_time}</strong>
+                <small class="cell-sub">Issued by: ${escapeHtml(v.issued_by_oic || 'Sector OIC')}</small>
+              </div>
+              <div class="info-cell">
+                <span class="cell-label"><i class="fa-solid fa-car-side"></i> Vehicle Details</span>
+                <strong class="cell-value">${escapeHtml(v.vehicle_no || 'Pedestrian (No Vehicle)')}</strong>
+                <small class="cell-sub">Visitor Transport</small>
+              </div>
+            </div>
+
+            <div class="verification-actions">
+              <button class="btn-action-entry ${isVisitorInside ? 'btn-disabled' : ''}" 
+                      ${isVisitorInside ? 'disabled title="Only EXIT can be recorded (Visitor already inside)."' : ''} 
+                      onclick="recordGateMovement('${escapeHtml(v.ref_no)}', '${escapeHtml(v.full_name)} (Visitor - ${escapeHtml(v.department)})', 'VISITOR', 'ENTRY', '${escapeHtml(v.vehicle_no || '')}')">
+                <i class="fa-solid fa-right-to-bracket"></i> Record Visitor ENTRY
+              </button>
+              <button class="btn-action-exit ${!isVisitorInside ? 'btn-disabled' : ''}" 
+                      ${!isVisitorInside ? 'disabled title="Only ENTRY can be recorded (Visitor currently outside)."' : ''} 
+                      onclick="recordGateMovement('${escapeHtml(v.ref_no)}', '${escapeHtml(v.full_name)} (Visitor - ${escapeHtml(v.department)})', 'VISITOR', 'EXIT', '${escapeHtml(v.vehicle_no || '')}')">
+                <i class="fa-solid fa-right-from-bracket"></i> Record Visitor EXIT
+              </button>
+            </div>
+          </div>
+        `;
+        inputElem.value = "";
+        inputElem.focus();
+        return;
+      } else {
+        const isDateInvalid = result.date_valid === false;
+        const dateStatus = result.date_status || "";
+
+        let badgeText = "ACCESS DENIED";
+        let badgeClass = "danger";
+        let iconClass = "fa-ban";
+
+        if (isDateInvalid) {
+          if (dateStatus === "future") {
+            badgeText = "NOT VALID TODAY (FUTURE DATE)";
+            badgeClass = "warning";
+            iconClass = "fa-calendar-days";
+          } else if (dateStatus === "expired") {
+            badgeText = "PASS EXPIRED";
+            badgeClass = "danger";
+            iconClass = "fa-calendar-xmark";
+          }
+        } else {
+          badgeText = "PASS NOT ISSUED (PENDING)";
+          badgeClass = "warning";
+          iconClass = "fa-hourglass-half";
+        }
+
+        statusBadge.className = `status-badge ${badgeClass}`;
+        statusBadge.innerHTML = `<i class="fa-solid ${iconClass}"></i> ${badgeText}`;
+
+        detailsContainer.innerHTML = `
+          <div class="verified-result-box">
+            <div class="result-hero-row">
+              <div class="visitor-hero-card" style="border-color:#fca5a5;">
+                <i class="fa-solid fa-id-card-clip text-danger"></i>
+                <div>
+                  <span class="visitor-ref">${escapeHtml(v.ref_no)}</span>
+                  <h3 class="visitor-name">${escapeHtml(v.full_name)}</h3>
+                </div>
+              </div>
+              <div class="pass-type-badge danger">
+                <i class="fa-solid fa-ban"></i> Status: ${escapeHtml(v.status || 'Pending')}
+              </div>
+            </div>
+
+            <div class="alert-notice error">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <span><strong>Security Notice:</strong> ${escapeHtml(result.message)}</span>
+            </div>
+
+            <div class="verified-info-grid">
+              <div class="info-cell">
+                <span class="cell-label"><i class="fa-solid fa-calendar-day"></i> Scheduled Date</span>
+                <strong class="cell-value">${v.visit_date} (${v.visit_time})</strong>
+                <small class="cell-sub">Today: ${result.today || new Date().toISOString().split('T')[0]}</small>
+              </div>
+              <div class="info-cell">
+                <span class="cell-label"><i class="fa-solid fa-building"></i> Destination</span>
+                <strong class="cell-value">${escapeHtml(v.department)}</strong>
+                <small class="cell-sub">NIC: ${escapeHtml(v.nic)}</small>
+              </div>
+            </div>
+
+            <div class="unauthorized-footer">
+              <i class="fa-solid fa-hand"></i> Visitor entry is NOT authorized. Instruct visitor to obtain proper clearance.
+            </div>
+          </div>
+        `;
+        inputElem.value = "";
+        inputElem.focus();
+        return;
+      }
+    }
+  } catch (err) {
+    console.warn("DB visitor pass lookup error:", err);
+  }
+
+  // 3. STEP 3: Query Database for Student / Staff Personnel ID
+  try {
+    const pRes = await fetch(`/Uniguard/BackEnd/index.php?action=verify_personnel&identifier=${encodeURIComponent(barcodeValue)}`);
+    const pResult = await pRes.json();
+
+    if (pRes.ok && pResult.status === "success" && pResult.data) {
+      const record = pResult.data;
+      const isAuthorized = pResult.authorized === true;
+
+      statusBadge.className = isAuthorized ? "status-badge success" : "status-badge danger";
+      statusBadge.innerHTML = isAuthorized 
+        ? `<i class="fa-solid fa-circle-check"></i> ACCESS AUTHORIZED`
+        : `<i class="fa-solid fa-ban"></i> ACCESS DENIED (INACTIVE)`;
+
+      let isPersonInside = false;
+      try {
+        const presRes = await fetch(`/Uniguard/BackEnd/index.php?action=get_movement_status&identifier=${encodeURIComponent(record.identifier || barcodeValue)}`);
+        const presJson = await presRes.json();
+        if (presRes.ok && presJson.status === "success") {
+          isPersonInside = (presJson.is_inside === true || presJson.entry_state === 1);
+        }
+      } catch (e) {
+        console.warn("Could not fetch presence for personnel:", e);
+      }
+
+      detailsContainer.innerHTML = `
+        <div class="verified-result-box">
+          <div class="result-hero-row">
+            <div class="person-hero-card">
+              <img src="${record.photo}" alt="Holder Photo" class="person-avatar" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(record.name)}&background=2563eb&color=fff'">
+              <div>
+                <span class="person-id-chip">${escapeHtml(record.id)}</span>
+                <h3 class="person-name">${escapeHtml(record.name)}</h3>
+              </div>
+            </div>
+            <div class="pass-type-badge standard">
+              <i class="fa-solid ${record.category === 'STAFF' ? 'fa-id-badge' : 'fa-user-graduate'}"></i> ${escapeHtml(record.type)}
+            </div>
+          </div>
+
+          <div class="verified-info-grid">
+            <div class="info-cell">
+              <span class="cell-label"><i class="fa-solid fa-building"></i> Department / Faculty</span>
+              <strong class="cell-value text-indigo">${escapeHtml(record.destination)}</strong>
+              <small class="cell-sub">Campus Unit &bull; ${escapeHtml(record.category)}</small>
+            </div>
+            <div class="info-cell">
+              <span class="cell-label"><i class="fa-solid fa-calendar-check"></i> Status</span>
+              <strong class="cell-value ${isAuthorized ? 'text-success' : 'text-danger'}">${escapeHtml(record.validDate)}</strong>
+              <small class="cell-sub">${isAuthorized ? 'Active University Registry' : 'Status: ' + escapeHtml(record.status)}</small>
+            </div>
+          </div>
+
+          ${!isAuthorized ? `
+            <div class="alert-notice error">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <span><strong>Security Notice:</strong> ${escapeHtml(pResult.message || 'Personnel account is not active.')}</span>
+            </div>
+          ` : ''}
+
+          ${isAuthorized ? `
+            <div class="verification-actions">
+              <button class="btn-action-entry ${isPersonInside ? 'btn-disabled' : ''}" 
+                      ${isPersonInside ? 'disabled title="Only EXIT can be recorded (Holder already inside)."' : ''} 
+                      onclick="recordGateMovement('${escapeHtml(record.identifier || barcodeValue)}', '${escapeHtml(record.name)} (${escapeHtml(record.category)})', '${escapeHtml(record.category)}', 'ENTRY')">
+                <i class="fa-solid fa-right-to-bracket"></i> Record ENTRY
+              </button>
+              <button class="btn-action-exit ${!isPersonInside ? 'btn-disabled' : ''}" 
+                      ${!isPersonInside ? 'disabled title="Only ENTRY can be recorded (Holder currently outside)."' : ''} 
+                      onclick="recordGateMovement('${escapeHtml(record.identifier || barcodeValue)}', '${escapeHtml(record.name)} (${escapeHtml(record.category)})', '${escapeHtml(record.category)}', 'EXIT')">
+                <i class="fa-solid fa-right-from-bracket"></i> Record EXIT
+              </button>
+            </div>
+          ` : `
+            <div class="unauthorized-footer">
+              <i class="fa-solid fa-hand"></i> Access NOT authorized. Holder is not an active staff/student.
+            </div>
+          `}
+        </div>
+      `;
+
+      inputElem.value = "";
+      inputElem.focus();
+      return;
+    }
+  } catch (err) {
+    console.warn("DB personnel lookup error:", err);
+  }
+
+  // 4. STEP 4: Fallback to Mock Database for static personnel IDs
   const record = MOCK_SECURITY_DATABASE[barcodeValue];
 
   if (record) {
-    statusBadge.className = "priority-badge normal";
-    statusBadge.style.background = "#d1fae5";
-    statusBadge.style.color = "#047857";
+    statusBadge.className = "status-badge success";
     statusBadge.innerHTML = `<i class="fa-solid fa-circle-check"></i> ACCESS AUTHORIZED`;
 
-    if (record.category === "VEHICLE") {
-      // Render Vehicle Specific Card
-      detailsContainer.innerHTML = `
-        <div class="scan-profile-header">
-          <div class="vehicle-icon-box">
-            <i class="fa-solid ${record.icon}"></i>
+    let isPersonInside = false;
+    try {
+      const presRes = await fetch(`/Uniguard/BackEnd/index.php?action=get_movement_status&identifier=${encodeURIComponent(barcodeValue)}`);
+      const presJson = await presRes.json();
+      if (presRes.ok && presJson.status === "success") {
+        isPersonInside = (presJson.is_inside === true || presJson.entry_state === 1);
+      }
+    } catch (e) {
+      console.warn("Could not fetch presence for personnel:", e);
+    }
+
+    detailsContainer.innerHTML = `
+      <div class="verified-result-box">
+        <div class="result-hero-row">
+          <div class="person-hero-card">
+            <img src="${record.photo}" alt="Holder Photo" class="person-avatar">
+            <div>
+              <span class="person-id-chip">${record.id}</span>
+              <h3 class="person-name">${record.name}</h3>
+            </div>
           </div>
-          <div>
-            <h2><span class="vehicle-badge-pill">${record.plateNo}</span> ${record.model}</h2>
-            <p><strong>Permit Type:</strong> ${record.type}</p>
-            <p><strong>Registered Owner:</strong> ${record.ownerName} (${record.ownerRole})</p>
-            <p><strong>Permitted Parking:</strong> ${record.permittedZone}</p>
+          <div class="pass-type-badge standard">
+            <i class="fa-solid fa-user-graduate"></i> ${record.type}
           </div>
         </div>
 
-        <div class="scan-action-row">
-          <button class="btn-entry" onclick="recordGateMovement('${barcodeValue}', '${record.plateNo} - ${record.model}', 'VEHICLE', 'ENTRY')">
-            <i class="fa-solid fa-right-to-bracket"></i> Record Vehicle ENTRY
-          </button>
-          <button class="btn-exit" onclick="recordGateMovement('${barcodeValue}', '${record.plateNo} - ${record.model}', 'VEHICLE', 'EXIT')">
-            <i class="fa-solid fa-right-from-bracket"></i> Record Vehicle EXIT
-          </button>
-        </div>
-      `;
-    } else {
-      // Render Personnel / Student / Staff / Visitor Card
-      detailsContainer.innerHTML = `
-        <div class="scan-profile-header">
-          <img src="${record.photo}" alt="Holder Photo" class="scan-avatar">
-          <div>
-            <h2>${record.name}</h2>
-            <p><strong>Category:</strong> ${record.type} | <strong>ID:</strong> ${record.id}</p>
-            <p><strong>Permitted Area:</strong> ${record.destination}</p>
-            <p><strong>Validity:</strong> ${record.validDate}</p>
+        <div class="verified-info-grid">
+          <div class="info-cell">
+            <span class="cell-label"><i class="fa-solid fa-building"></i> Department / Faculty</span>
+            <strong class="cell-value text-indigo">${record.destination}</strong>
+            <small class="cell-sub">Campus Destination</small>
+          </div>
+          <div class="info-cell">
+            <span class="cell-label"><i class="fa-solid fa-calendar-check"></i> Status</span>
+            <strong class="cell-value text-success">${record.validDate}</strong>
+            <small class="cell-sub">Active Academic Registry</small>
           </div>
         </div>
 
-        <div class="scan-action-row">
-          <button class="btn-entry" onclick="recordGateMovement('${barcodeValue}', '${record.name}', '${record.category}', 'ENTRY')">
+        <div class="verification-actions">
+          <button class="btn-action-entry ${isPersonInside ? 'btn-disabled' : ''}" 
+                  ${isPersonInside ? 'disabled title="Only EXIT can be recorded (Holder already inside)."' : ''} 
+                  onclick="recordGateMovement('${barcodeValue}', '${record.name} (${record.category})', '${record.category}', 'ENTRY')">
             <i class="fa-solid fa-right-to-bracket"></i> Record ENTRY
           </button>
-          <button class="btn-exit" onclick="recordGateMovement('${barcodeValue}', '${record.name}', '${record.category}', 'EXIT')">
+          <button class="btn-action-exit ${!isPersonInside ? 'btn-disabled' : ''}" 
+                  ${!isPersonInside ? 'disabled title="Only ENTRY can be recorded (Holder currently outside)."' : ''} 
+                  onclick="recordGateMovement('${barcodeValue}', '${record.name} (${record.category})', '${record.category}', 'EXIT')">
             <i class="fa-solid fa-right-from-bracket"></i> Record EXIT
           </button>
         </div>
-      `;
-    }
+      </div>
+    `;
   } else {
-    // Unrecognized Code
-    statusBadge.className = "priority-badge high";
-    statusBadge.style.background = "#fee2e2";
-    statusBadge.style.color = "#b91c1c";
+    // Unrecognized Code / Plate
+    statusBadge.className = "status-badge danger";
     statusBadge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> UNRECOGNIZED`;
 
     detailsContainer.innerHTML = `
-      <div class="placeholder-scan-state">
-        <i class="fa-solid fa-circle-xmark" style="color: #ef4444; font-size: 2.8rem;"></i>
-        <h3 style="margin-top:0.75rem; color: #ef4444;">Unrecognized Barcode (${barcodeValue})</h3>
-        <p>No student, staff, visitor, or vehicle record found in the security database.</p>
+      <div class="empty-verification-state">
+        <div class="empty-icon-wrap" style="background:#fee2e2; color:#ef4444;">
+          <i class="fa-solid fa-circle-xmark"></i>
+        </div>
+        <h4 style="color:#b91c1c;">Unrecognized Record: "${escapeHtml(barcodeValue)}"</h4>
+        <p>No registered vehicle permit, night pass, visitor gate pass, or student/staff record was found matching this code.</p>
+        <button class="btn-try-again" onclick="resetVerificationState()">
+          <i class="fa-solid fa-rotate-left"></i> Try Another Scan
+        </button>
       </div>
     `;
   }
@@ -204,59 +487,469 @@ function processBarcodeScan(event) {
 }
 
 /**
- * Logs Entry or Exit into the activity log table
+ * Render Vehicle Scan Result Card (Real-Time DB)
  */
-function recordGateMovement(code, infoName, category, movementType) {
-  const logBody = document.getElementById("activityLogBody");
-  const selectedGate = document.getElementById("gateSelect").value;
-  const shortGateName = selectedGate.split("-")[0].trim();
+function renderVehicleScanResult(v, result, statusBadge, detailsContainer, inputElem) {
+  const isAuthorized = result.authorized === true;
+  const isNightPass = (result.is_night_pass === true || v.pass_type === "night");
+  const isWithinWindow = result.is_within_window === true;
+  const statusLower = (v.status || "").toLowerCase().trim();
 
-  const now = new Date();
-  const timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+  let badgeText = "ACCESS AUTHORIZED";
+  let badgeClass = "success";
+  let iconClass = "fa-circle-check";
 
-  const isEntry = movementType === "ENTRY";
-  const statusPillClass = isEntry ? "status-pill completed" : "status-pill pending";
-  const statusStyle = isEntry ? "" : "background:#fee2e2; color:#b91c1c;";
-  const icon = isEntry ? "fa-right-to-bracket" : "fa-right-from-bracket";
-
-  // Category pill styling
-  let catClass = "category-pill student";
-  let catIcon = "fa-user";
-  if (category === "VEHICLE") { catClass = "category-pill vehicle"; catIcon = "fa-car"; }
-  else if (category === "STAFF") { catClass = "category-pill staff"; catIcon = "fa-user-tie"; }
-  else if (category === "VISITOR") { catClass = "category-pill visitor"; catIcon = "fa-id-card"; }
-
-  if (logBody) {
-    const newRow = document.createElement("tr");
-    newRow.innerHTML = `
-      <td>${timeStr}</td>
-      <td><small class="gate-tag"><i class="fa-solid fa-torii-gate"></i> ${shortGateName}</small></td>
-      <td><small class="${catClass}"><i class="fa-solid ${catIcon}"></i> ${category}</small></td>
-      <td><strong>${code}</strong></td>
-      <td>${infoName}</td>
-      <td><span class="${statusPillClass}" style="${statusStyle}"><i class="fa-solid ${icon}"></i> ${movementType}</span></td>
-    `;
-    logBody.prepend(newRow);
+  if (isNightPass) {
+    if (result.is_expired === true || statusLower === "expired") {
+      badgeText = "NIGHT PASS EXPIRED (MAX 3 DAYS)";
+      badgeClass = "danger";
+      iconClass = "fa-calendar-xmark";
+    } else if (isAuthorized && isWithinWindow) {
+      badgeText = "NIGHT PASS AUTHORIZED";
+      badgeClass = "night-active";
+      iconClass = "fa-moon";
+    } else if (!isAuthorized && !isWithinWindow && statusLower === "approved") {
+      badgeText = "OUTSIDE NIGHT HOURS";
+      badgeClass = "warning";
+      iconClass = "fa-clock";
+    } else if (statusLower === "pending") {
+      badgeText = "PENDING OIC APPROVAL";
+      badgeClass = "warning";
+      iconClass = "fa-hourglass-half";
+    } else if (statusLower === "rejected") {
+      badgeText = "NIGHT PASS REJECTED";
+      badgeClass = "danger";
+      iconClass = "fa-ban";
+    }
+  } else {
+    if (!isAuthorized) {
+      if (statusLower === "pending") {
+        badgeText = "PASS PENDING APPROVAL";
+        badgeClass = "warning";
+        iconClass = "fa-hourglass-half";
+      } else if (statusLower === "rejected") {
+        badgeText = "ACCESS DENIED (REJECTED)";
+        badgeClass = "danger";
+        iconClass = "fa-ban";
+      } else {
+        badgeText = "ACCESS DENIED (EXPIRED)";
+        badgeClass = "danger";
+        iconClass = "fa-calendar-xmark";
+      }
+    }
   }
 
-  // Feedback Notification
-  const statusBadge = document.getElementById("scanStatusBadge");
-  statusBadge.className = "priority-badge normal";
-  statusBadge.style.background = "#e0e7ff";
-  statusBadge.style.color = "#3730a3";
-  statusBadge.innerHTML = `<i class="fa-solid fa-check"></i> LOGGED (${movementType})`;
+  statusBadge.className = `status-badge ${badgeClass}`;
+  statusBadge.innerHTML = `<i class="fa-solid ${iconClass}"></i> ${badgeText}`;
 
-  document.getElementById("scanDetailsContainer").innerHTML = `
-    <div class="placeholder-scan-state">
-      <i class="fa-solid fa-circle-check" style="color: #10b981; font-size: 2.8rem;"></i>
-      <p style="margin-top: 0.5rem; color: #0f172a;">
-        <strong>${movementType} recorded for ${infoName} [${code}] at ${shortGateName}.</strong><br>
-        Ready for next scan.
-      </p>
+  // Vehicle type icon
+  const vType = (v.vehicle_type || "Car").toLowerCase();
+  let vIcon = "fa-car";
+  if (vType.includes("motorcycle") || vType.includes("bike")) vIcon = "fa-motorcycle";
+  else if (vType.includes("van") || vType.includes("bus")) vIcon = "fa-van-shuttle";
+  else if (vType.includes("bicycle")) vIcon = "fa-bicycle";
+
+  const roleName = capitalize(v.requester_role || "Student");
+
+  const presence = result.presence || { is_inside: false, entry_state: 0, can_record_entry: true, can_record_exit: false };
+  const isInside = (presence.is_inside === true || presence.entry_state === 1);
+
+  detailsContainer.innerHTML = `
+    <div class="verified-result-box">
+      <!-- TOP BANNER: LICENSE PLATE & PASS TYPE -->
+      <div class="result-hero-row">
+        <div class="vehicle-plate-card">
+          <span class="plate-flag">🇱🇰</span>
+          <span class="plate-number">${escapeHtml(v.vehicle_number)}</span>
+        </div>
+        <div class="result-hero-meta">
+          <div class="vehicle-model-pill">
+            <i class="fa-solid ${vIcon}"></i> ${escapeHtml(v.vehicle_type || 'Vehicle')}
+          </div>
+          <div class="pass-type-badge ${isNightPass ? 'night' : 'standard'}">
+            <i class="fa-solid ${isNightPass ? 'fa-moon' : 'fa-id-card'}"></i>
+            ${isNightPass ? 'Night Vehicle Permit' : 'General Vehicle Pass'}
+          </div>
+        </div>
+      </div>
+
+      <!-- DETAILS GRID -->
+      <div class="verified-info-grid">
+        <div class="info-cell">
+          <span class="cell-label"><i class="fa-solid fa-user"></i> Registered Holder</span>
+          <strong class="cell-value">${escapeHtml(v.requester_name)}</strong>
+          <small class="cell-sub">${roleName} ${v.reg_staff_id ? '&bull; ' + escapeHtml(v.reg_staff_id) : ''}</small>
+        </div>
+
+        <div class="info-cell">
+          <span class="cell-label"><i class="fa-solid fa-barcode"></i> Pass Code</span>
+          <strong class="cell-value text-primary">${escapeHtml(v.pass_code)}</strong>
+          <small class="cell-sub">Barcode: <code>${escapeHtml(v.barcode || v.pass_code)}</code></small>
+        </div>
+
+        ${isNightPass ? `
+          <div class="info-cell highlight-sector">
+            <span class="cell-label"><i class="fa-solid fa-building-shield"></i> Permitted Sector</span>
+            <strong class="cell-value text-indigo">${escapeHtml(v.sector || 'Main Campus')}</strong>
+            <small class="cell-sub">Authorized Sector Only</small>
+          </div>
+
+          <div class="info-cell ${result.is_expired || statusLower === 'expired' ? 'highlight-inactive' : (isAuthorized ? 'highlight-active' : 'highlight-inactive')}">
+            <span class="cell-label"><i class="fa-solid ${result.is_expired || statusLower === 'expired' ? 'fa-calendar-xmark' : 'fa-clock'}"></i> ${result.is_expired || statusLower === 'expired' ? 'Expiry Date (Max 3 Days)' : 'Night Window'}</span>
+            <strong class="cell-value">${result.is_expired || statusLower === 'expired' ? (v.expire_date || 'Expired') : (v.night_start_time || '20:00') + ' &mdash; ' + (v.night_end_time || '06:00')}</strong>
+            <small class="cell-sub font-bold">${result.is_expired || statusLower === 'expired' ? '⛔ EXPIRED (MAX 3 DAYS REACHED)' : (isAuthorized ? '● ACTIVE TIME PERIOD' : '⚠ OUTSIDE ALLOWED HOURS')}</small>
+          </div>
+        ` : `
+          <div class="info-cell">
+            <span class="cell-label"><i class="fa-solid fa-calendar-check"></i> Validity Period</span>
+            <strong class="cell-value">${v.issued_date || 'Approved'} &mdash; ${v.expire_date || 'Active'}</strong>
+            <small class="cell-sub">Annual Campus Vehicle Permit</small>
+          </div>
+
+          <div class="info-cell">
+            <span class="cell-label"><i class="fa-solid fa-circle-check"></i> Clearance Status</span>
+            <strong class="cell-value text-success">${escapeHtml(v.status)}</strong>
+            <small class="cell-sub">${result.night_pass && result.night_pass.status === 'Approved' ? '<i class=\"fa-solid fa-moon text-indigo\"></i> Has Night Permit (' + escapeHtml(result.night_pass.sector || 'Main Campus') + ')' : 'Approved by University Mgmt'}</small>
+          </div>
+        `}
+      </div>
+
+      <!-- NOTICE IF UNAUTHORIZED -->
+      ${!isAuthorized ? `
+        <div class="alert-notice error">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span><strong>Security Notice:</strong> ${escapeHtml(result.message)}</span>
+        </div>
+      ` : ''}
+
+      <!-- GATE ACTION BUTTONS -->
+      ${isAuthorized ? `
+        <div class="verification-actions">
+          <button class="btn-action-entry ${isInside ? 'btn-disabled' : ''}" 
+                  ${isInside ? 'disabled title="Only EXIT can be recorded (Vehicle already inside)."' : ''} 
+                  onclick="recordGateMovement('${escapeHtml(v.vehicle_number)}', '${escapeHtml(v.requester_name)} (${escapeHtml(v.vehicle_type || 'Vehicle')}) - ${isNightPass ? 'Night Sector ' + escapeHtml(v.sector || '') : 'General Pass'}', 'VEHICLE', 'ENTRY', '${escapeHtml(v.pass_code)}')">
+            <i class="fa-solid fa-right-to-bracket"></i> Record ENTRY
+          </button>
+          <button class="btn-action-exit ${!isInside ? 'btn-disabled' : ''}" 
+                  ${!isInside ? 'disabled title="Only ENTRY can be recorded (Vehicle currently outside)."' : ''} 
+                  onclick="recordGateMovement('${escapeHtml(v.vehicle_number)}', '${escapeHtml(v.requester_name)} (${escapeHtml(v.vehicle_type || 'Vehicle')}) - ${isNightPass ? 'Night Sector ' + escapeHtml(v.sector || '') : 'General Pass'}', 'VEHICLE', 'EXIT', '${escapeHtml(v.pass_code)}')">
+            <i class="fa-solid fa-right-from-bracket"></i> Record EXIT
+          </button>
+        </div>
+      ` : `
+        <div class="unauthorized-footer">
+          <i class="fa-solid fa-hand"></i> Access NOT authorized. Vehicle must not proceed through gate.
+        </div>
+      `}
     </div>
   `;
 
-  document.getElementById("barcodeInput").focus();
+  inputElem.value = "";
+  inputElem.focus();
+}
+
+/**
+ * Clears the gate movement search and restores latest 15 records
+ */
+function clearGateLogSearch() {
+  const gateLogSearch = document.getElementById("gateLogSearch");
+  const btnClearGateSearch = document.getElementById("btnClearGateSearch");
+  if (gateLogSearch) {
+    gateLogSearch.value = "";
+    gateLogSearch.focus();
+  }
+  if (btnClearGateSearch) {
+    btnClearGateSearch.style.display = "none";
+  }
+  loadGateMovements("");
+}
+window.clearGateLogSearch = clearGateLogSearch;
+
+/**
+ * Logs Entry or Exit into the activity log table with Entry=1 / Exit=0 verification
+ */
+async function recordGateMovement(code, infoName, category, movementType, altCode = "") {
+  const logBody = document.getElementById("activityLogBody");
+  const selectedGate = document.getElementById("gateSelect") ? document.getElementById("gateSelect").value : "Gate 01 - Main Entrance";
+  const shortGateName = selectedGate.split("-")[0].trim();
+  const statusBadge = document.getElementById("scanStatusBadge");
+  const detailsContainer = document.getElementById("scanDetailsContainer");
+
+  // Show recording in-progress indicator
+  if (statusBadge) {
+    statusBadge.className = "status-badge verifying";
+    statusBadge.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Recording ${movementType}...`;
+  }
+
+  try {
+    const res = await fetch("/Uniguard/BackEnd/index.php?action=log_gate_movement", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        gate_name: selectedGate,
+        verification_type: category,
+        identifier: code,
+        alt_identifier: altCode || "",
+        person_name: infoName,
+        movement_type: movementType,
+        status: "Authorized"
+      })
+    });
+
+    const result = await res.json();
+
+    if (!res.ok || result.status !== "success") {
+      // Backend rejected due to presence rule (e.g. entry=1 or exit=0) or error
+      if (statusBadge) {
+        statusBadge.className = "status-badge danger";
+        statusBadge.innerHTML = `<i class="fa-solid fa-ban"></i> ${movementType} REJECTED`;
+      }
+      if (detailsContainer) {
+        detailsContainer.innerHTML = `
+          <div class="empty-verification-state">
+            <div class="empty-icon-wrap" style="background:#fee2e2; color:#ef4444;">
+              <i class="fa-solid fa-ban"></i>
+            </div>
+            <h4 style="color:#b91c1c;">Gate Movement Blocked</h4>
+            <p style="color:#475569; max-width:440px; margin-bottom:1rem;">
+              <strong>${escapeHtml(result.message || 'Movement rule violation.')}</strong>
+            </p>
+            <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:0.65rem 1rem; font-size:0.8rem; color:#991b1b; margin-bottom:1rem;">
+              Rule: <strong>Entry</strong> can only be recorded if outside (Exit=0). <strong>Exit</strong> can only be recorded if inside (Entry=1).
+            </div>
+            <button class="btn-try-again" onclick="resetVerificationState()">
+              <i class="fa-solid fa-arrow-rotate-left"></i> Ready for Next Scan
+            </button>
+          </div>
+        `;
+      }
+      return;
+    }
+
+    // Success! Update activity log table
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+    const dateStr = now.toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" });
+    const timeDateHtml = `<strong>${timeStr}</strong><br><small style="color:#64748b; font-size:0.75rem;">Today (${dateStr})</small>`;
+
+    const isEntry = movementType === "ENTRY";
+    const statusPillClass = isEntry ? "status-pill completed" : "status-pill pending";
+    const statusStyle = isEntry ? "" : "background:#fee2e2; color:#b91c1c;";
+    const icon = isEntry ? "fa-right-to-bracket" : "fa-right-from-bracket";
+
+    // Category pill styling
+    let catClass = "category-pill student";
+    let catIcon = "fa-user";
+    if (category === "VEHICLE") { catClass = "category-pill vehicle"; catIcon = "fa-car"; }
+    else if (category === "STAFF") { catClass = "category-pill staff"; catIcon = "fa-user-tie"; }
+    else if (category === "VISITOR") { catClass = "category-pill visitor"; catIcon = "fa-id-card"; }
+
+    if (logBody) {
+      const placeholder = logBody.querySelector("td[colspan]");
+      if (placeholder) logBody.innerHTML = "";
+
+      const newRow = document.createElement("tr");
+      newRow.className = "row-flash";
+      newRow.innerHTML = `
+        <td>${timeDateHtml}</td>
+        <td><small class="gate-tag"><i class="fa-solid fa-torii-gate"></i> ${escapeHtml(shortGateName)}</small></td>
+        <td><small class="${catClass}"><i class="fa-solid ${catIcon}"></i> ${escapeHtml(category)}</small></td>
+        <td><strong>${escapeHtml(code)}</strong></td>
+        <td>${escapeHtml(infoName)}</td>
+        <td><span class="${statusPillClass}" style="${statusStyle}"><i class="fa-solid ${icon}"></i> ${movementType}</span></td>
+      `;
+      logBody.prepend(newRow);
+
+      const searchInput = document.getElementById("gateLogSearch");
+      if (!searchInput || !searchInput.value.trim()) {
+        while (logBody.children.length > 15) {
+          logBody.removeChild(logBody.lastElementChild);
+        }
+      }
+    }
+
+    // Update status badge
+    if (statusBadge) {
+      statusBadge.className = "status-badge success";
+      statusBadge.innerHTML = `<i class="fa-solid fa-check"></i> ${movementType} RECORDED`;
+    }
+
+    if (detailsContainer) {
+      detailsContainer.innerHTML = `
+        <div class="empty-verification-state">
+          <div class="empty-icon-wrap" style="background:#dcfce7; color:#15803d;">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+          <h4 style="color:#15803d;">${movementType} Successfully Logged</h4>
+          <p><strong>${escapeHtml(infoName)} [${escapeHtml(code)}]</strong> logged at ${shortGateName}. Ready for next scan.</p>
+          <button class="btn-try-again" onclick="resetVerificationState()">
+            <i class="fa-solid fa-barcode"></i> Ready for Next Scan
+          </button>
+        </div>
+      `;
+    }
+
+  } catch (err) {
+    console.error("Gate log async fetch error:", err);
+    if (statusBadge) {
+      statusBadge.className = "status-badge danger";
+      statusBadge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> NETWORK ERROR`;
+    }
+  }
+
+  const input = document.getElementById("barcodeInput");
+  if (input) input.focus();
+}
+
+/**
+ * Loads gate movements: latest 15 by default, or all matching records when searched
+ */
+async function loadGateMovements(searchQuery = "") {
+  const logBody = document.getElementById("activityLogBody");
+  const indicatorWrap = document.getElementById("gateLogIndicator");
+  const indicatorText = document.getElementById("gateLogIndicatorText");
+  if (!logBody) return;
+
+  const query = (searchQuery || "").trim();
+  const isSearched = query.length > 0;
+
+  let url = "/Uniguard/BackEnd/index.php?action=get_gate_logs";
+  if (isSearched) {
+    url += `&search=${encodeURIComponent(query)}`;
+  } else {
+    url += "&limit=15";
+  }
+
+  try {
+    const res = await fetch(url);
+    const result = await res.json();
+
+    if (res.ok && result.status === "success" && Array.isArray(result.data)) {
+      logBody.innerHTML = "";
+
+      // Update indicator bar
+      if (indicatorWrap && indicatorText) {
+        if (isSearched) {
+          indicatorWrap.classList.add("is-searched");
+          const count = result.data.length;
+          indicatorText.innerHTML = `
+            <span><i class="fa-solid fa-magnifying-glass"></i> Found <strong>${count}</strong> matching record${count === 1 ? '' : 's'} for "<strong>${escapeHtml(query)}</strong>"</span>
+            <button type="button" class="btn-reset-search-pill" onclick="clearGateLogSearch()"><i class="fa-solid fa-xmark"></i> Clear Search</button>
+          `;
+        } else {
+          indicatorWrap.classList.remove("is-searched");
+          const todayCount = (typeof result.today_count !== 'undefined') ? result.today_count : (result.data ? result.data.length : 0);
+          indicatorText.innerHTML = `
+            <span><i class="fa-solid fa-list-check"></i> Showing today's gate movements (${todayCount} logged today)</span>
+          `;
+        }
+      }
+
+      if (result.data.length === 0) {
+        if (isSearched) {
+          logBody.innerHTML = `
+            <tr>
+              <td colspan="6" style="text-align:center; color:#64748b; padding:2rem 1rem;">
+                <div style="font-size:1.3rem; margin-bottom:0.4rem; color:#94a3b8;"><i class="fa-solid fa-magnifying-glass"></i></div>
+                <div>No gate movements found matching "<strong>${escapeHtml(query)}</strong>".</div>
+                <div style="font-size:0.8rem; color:#94a3b8; margin-top:0.3rem;">Try searching by a different Date (YYYY-MM-DD), Plate number or ID.</div>
+                <button type="button" class="btn-reset-search-pill" style="margin-top:0.75rem;" onclick="clearGateLogSearch()">
+                  <i class="fa-solid fa-arrow-rotate-left"></i> View Today's Movements
+                </button>
+              </td>
+            </tr>
+          `;
+        } else {
+          logBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#64748b; padding:1.75rem;"><i class="fa-solid fa-sun" style="color:#eab308; margin-right:0.35rem;"></i> No gate movements logged today yet. Table automatically refreshes for each new day.</td></tr>`;
+        }
+        return;
+      }
+
+      // Display the records (if unsearched, backend limits to 15, we slice at 15 to ensure strictness)
+      const recordsToDisplay = isSearched ? result.data : result.data.slice(0, 15);
+
+      recordsToDisplay.forEach(item => {
+        let timeDateHtml = "--:--";
+        if (item.created_at) {
+          const dt = new Date(item.created_at);
+          const timeStr = dt.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+          const dateStr = dt.toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" });
+          timeDateHtml = `<strong>${timeStr}</strong><br><small style="color:#64748b; font-size:0.75rem;">${dateStr}</small>`;
+        }
+
+        const shortGateName = (item.gate_name || "Gate 01").split("-")[0].trim();
+        const cat = (item.verification_type || "VEHICLE").toUpperCase();
+        const mType = (item.movement_type || "ENTRY").toUpperCase();
+        const isEntry = mType === "ENTRY";
+        const statusPillClass = isEntry ? "status-pill completed" : "status-pill pending";
+        const statusStyle = isEntry ? "" : "background:#fee2e2; color:#b91c1c;";
+        const icon = isEntry ? "fa-right-to-bracket" : "fa-right-from-bracket";
+
+        let catClass = "category-pill student";
+        let catIcon = "fa-user";
+        if (cat === "VEHICLE") { catClass = "category-pill vehicle"; catIcon = "fa-car"; }
+        else if (cat === "STAFF") { catClass = "category-pill staff"; catIcon = "fa-user-tie"; }
+        else if (cat === "VISITOR") { catClass = "category-pill visitor"; catIcon = "fa-id-card"; }
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${timeDateHtml}</td>
+          <td><small class="gate-tag"><i class="fa-solid fa-torii-gate"></i> ${escapeHtml(shortGateName)}</small></td>
+          <td><small class="${catClass}"><i class="fa-solid ${catIcon}"></i> ${escapeHtml(cat)}</small></td>
+          <td><strong>${escapeHtml(item.identifier || '--')}</strong></td>
+          <td>${escapeHtml(item.person_name || 'Authorized Passer')}</td>
+          <td><span class="${statusPillClass}" style="${statusStyle}"><i class="fa-solid ${icon}"></i> ${mType}</span></td>
+        `;
+        logBody.appendChild(tr);
+      });
+    }
+  } catch (err) {
+    console.warn("Could not load gate movements:", err);
+  }
+}
+
+/**
+ * Monitors the beginning of a new day (at midnight or whenever date rolls over)
+ * Automatically refreshes "Today's Gate Movements" table and greeting.
+ */
+function initDayChangeWatcher() {
+  let activeDateStr = new Date().toDateString();
+
+  // Periodic check every 10 seconds to catch the midnight rollover immediately
+  setInterval(() => {
+    const currentDateStr = new Date().toDateString();
+    if (currentDateStr !== activeDateStr) {
+      console.log(`[UniGuard] New day began (${currentDateStr}). Refreshing Today's Gate Movements...`);
+      activeDateStr = currentDateStr;
+
+      // If user is viewing the default table (not an active search), refresh automatically
+      const searchInput = document.getElementById("gateLogSearch");
+      if (!searchInput || !searchInput.value.trim()) {
+        loadGateMovements();
+      }
+      if (typeof updateGreeting === "function") {
+        updateGreeting();
+      }
+    }
+  }, 10000);
+
+  // Also check when tab becomes visible or focused again (e.g. system wake / tab switch after midnight)
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      const currentDateStr = new Date().toDateString();
+      if (currentDateStr !== activeDateStr) {
+        console.log(`[UniGuard] New day detected on tab focus (${currentDateStr}). Refreshing Today's Gate Movements...`);
+        activeDateStr = currentDateStr;
+        const searchInput = document.getElementById("gateLogSearch");
+        if (!searchInput || !searchInput.value.trim()) {
+          loadGateMovements();
+        }
+        if (typeof updateGreeting === "function") {
+          updateGreeting();
+        }
+      }
+    }
+  });
 }
 
 function updateGreeting() {
@@ -278,72 +971,12 @@ function updateGreeting() {
 
 (function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", updateGreeting); } else { updateGreeting(); } })();
 
-
-
-(function injectStatusStyle() {
-  if (document.getElementById("ug-status-style")) return;
-  const style = document.createElement("style");
-  style.id = "ug-status-style";
-  style.textContent = `
-    .welcome-greet { display: flex !important; align-items: center !important; gap: 0.6rem !important; flex-wrap: wrap !important; }
-    .officer-status-picker { display: inline-flex !important; align-items: center !important; gap: 6px !important; background: #ffffff !important; border: 1px solid #cbd5e1 !important; border-radius: 20px !important; padding: 3px 10px !important; margin-left: 6px !important; font-size: 0.78rem !important; font-weight: 600 !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important; transition: all 0.2s ease !important; cursor: pointer !important; }
-    .officer-status-picker:hover { border-color: #0088ff !important; box-shadow: 0 2px 5px rgba(0, 136, 255, 0.15) !important; }
-    .status-indicator-dot { width: 9px !important; height: 9px !important; border-radius: 50% !important; display: inline-block !important; flex-shrink: 0 !important; transition: background-color 0.25s ease, box-shadow 0.25s ease !important; }
-    .status-indicator-dot.active { background-color: #10b981 !important; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important; }
-    .status-indicator-dot.leave { background-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25) !important; }
-    .status-select { border: none !important; background: transparent !important; font-size: 0.78rem !important; font-weight: 700 !important; color: #1e293b !important; cursor: pointer !important; outline: none !important; font-family: inherit !important; padding-right: 2px !important; }
-    .status-select option { font-weight: 600 !important; color: #1e293b !important; background: #ffffff !important; }
-  `;
-  document.head.appendChild(style);
-})();
-
-function initOfficerStatus() {
-  const greetContainer = document.querySelector(".welcome-greet");
-  if (!greetContainer) return;
-
-  let picker = greetContainer.querySelector("[data-status-picker]");
-  if (!picker) {
-    picker = document.createElement("div");
-    picker.className = "officer-status-picker";
-    picker.setAttribute("data-status-picker", "");
-    picker.innerHTML = `
-      <span class="status-indicator-dot active" data-status-dot></span>
-      <select class="status-select" data-status-select title="Change your active status">
-        <option value="On Active">On Active</option>
-        <option value="On Leave">On Leave</option>
-      </select>
-    `;
-    greetContainer.appendChild(picker);
-  }
-
-  const select = picker.querySelector("[data-status-select]");
-  const dot = picker.querySelector("[data-status-dot]");
-  if (!select || !dot) return;
-
-  let roleKey = "uniguard_officer_status";
-  const pathStr = window.location.pathname.toLowerCase();
-  if (pathStr.includes("/cso/")) roleKey = "uniguard_status_CSO";
-  else if (pathStr.includes("/oic/")) roleKey = "uniguard_status_OIC";
-  else if (pathStr.includes("/jso/")) roleKey = "uniguard_status_JSO";
-
-  const savedStatus = localStorage.getItem(roleKey) || localStorage.getItem("uniguard_officer_status") || "On Active";
-  select.value = savedStatus;
-  updateDotClass(savedStatus);
-
-  function updateDotClass(val) {
-    if (val === "On Leave") {
-      dot.className = "status-indicator-dot leave";
-    } else {
-      dot.className = "status-indicator-dot active";
-    }
-  }
-
-  select.onchange = function () {
-    const val = select.value;
-    localStorage.setItem(roleKey, val);
-    localStorage.setItem("uniguard_officer_status", val);
-    updateDotClass(val);
-  };
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
 
-(function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", initOfficerStatus); } else { initOfficerStatus(); } })();
+function capitalize(str) {
+  if (!str) return "";
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
