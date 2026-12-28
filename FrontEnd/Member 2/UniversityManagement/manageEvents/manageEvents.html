@@ -176,17 +176,25 @@
               <div class="form-group">
                 <label for="eventOrganizer">Organizing Department<span class="required">*</span></label>
                 <select id="eventOrganizer" name="eventOrganizer" required>
-                  <option value="">Select department</option>
-                  <option value="ucsc">UCSC</option>
-                  <option value="fos-chemistry">FOS Chemistry</option>
-                  <option value="fos-physical">FOS Physical</option>
-                  <option value="stat-department">Stat Department</option>
-                  <option value="arts-block">Arts Block</option>
-                  <option value="management-faculty">Management Faculty</option>
-                  <option value="foe">FOE</option>
-                  <option value="help-zone">Help Zone</option>
-                  <option value="faculty-of-technology">Faculty of Technology</option>
-                  <option value="law-faculty">Law Faculty</option>
+                  <option value="">Select faculty / department</option>
+                  <option value="UCSC">UCSC (School of Computing)</option>
+                  <option value="Faculty of Science">Faculty of Science</option>
+                  <option value="Faculty of Arts">Faculty of Arts</option>
+                  <option value="Faculty of Management & Finance">Faculty of Management &amp; Finance</option>
+                  <option value="Faculty of Law">Faculty of Law</option>
+                  <option value="Faculty of Education">Faculty of Education</option>
+                  <option value="Faculty of Medicine">Faculty of Medicine (Kynsey Road)</option>
+                  <option value="Faculty of Technology">Faculty of Technology (Pitipana)</option>
+                  <option value="Faculty of Nursing">Faculty of Nursing (Pitipana)</option>
+                  <option value="Faculty of Graduate Studies">Faculty of Graduate Studies (FGS)</option>
+                  <option value="Faculty of Indigenous Medicine">Faculty of Indigenous Medicine</option>
+                  <option value="Sri Palee Campus">Sri Palee Campus</option>
+                  <option value="College House Administration">College House &amp; Central Administration</option>
+                  <option value="University Main Library">University Main Library</option>
+                  <option value="IBMBB">IBMBB (Biochemistry &amp; Molecular Biology)</option>
+                  <option value="IHRA">IHRA (Human Resource Advancement)</option>
+                  <option value="PGIM">PGIM (Postgraduate Institute of Medicine)</option>
+                  <option value="Student Union / Societies">UOC Student Union &amp; Societies</option>
                 </select>
                 <span class="field-error">Please select an organizing department.</span>
               </div>
@@ -229,7 +237,22 @@
 </div>
               <div class="form-group">
                 <label for="eventVenue">Venue<span class="required">*</span></label>
-                <input type="text" id="eventVenue" name="eventVenue" placeholder="e.g. UCSC Auditorium, Main Hall..." required>
+                <input type="text" id="eventVenue" name="eventVenue" list="uoc-venues-list" placeholder="e.g. New Arts Theatre (NAT), UCSC Auditorium..." required>
+                <datalist id="uoc-venues-list">
+                  <option value="New Arts Theatre (NAT)"></option>
+                  <option value="King George Hall (KGH)"></option>
+                  <option value="UCSC Auditorium (W001)"></option>
+                  <option value="UCSC Mini Auditorium"></option>
+                  <option value="College House — Senate Hall"></option>
+                  <option value="Faculty of Science — Prof. P.P.G.L. Siriwardena Auditorium"></option>
+                  <option value="Faculty of Management & Finance Auditorium"></option>
+                  <option value="Faculty of Law Auditorium"></option>
+                  <option value="Faculty of Education Auditorium"></option>
+                  <option value="Faculty of Medicine — Main Auditorium (Kynsey Rd)"></option>
+                  <option value="University Main Library Auditorium"></option>
+                  <option value="University Grounds — Reid Avenue"></option>
+                  <option value="UOC Gymnasium & Sports Complex"></option>
+                </datalist>
                 <span class="field-error">Please enter a venue.</span>
               </div>
               <div class="form-group">
@@ -319,17 +342,25 @@
             <div class="form-group">
               <label for="editEventOrganizer">Organizing Department <span class="required">*</span></label>
               <select id="editEventOrganizer" name="editEventOrganizer" required>
-                <option value="">Select department</option>
-                <option value="ucsc">UCSC</option>
-                <option value="fos-chemistry">FOS Chemistry</option>
-                <option value="fos-physical">FOS Physical</option>
-                <option value="stat-department">Stat Department</option>
-                <option value="arts-block">Arts Block</option>
-                <option value="management-faculty">Management Faculty</option>
-                <option value="foe">FOE</option>
-                <option value="help-zone">Help Zone</option>
-                <option value="faculty-of-technology">Faculty of Technology</option>
-                <option value="law-faculty">Law Faculty</option>
+                <option value="">Select faculty / department</option>
+                <option value="UCSC">UCSC (School of Computing)</option>
+                <option value="Faculty of Science">Faculty of Science</option>
+                <option value="Faculty of Arts">Faculty of Arts</option>
+                <option value="Faculty of Management & Finance">Faculty of Management &amp; Finance</option>
+                <option value="Faculty of Law">Faculty of Law</option>
+                <option value="Faculty of Education">Faculty of Education</option>
+                <option value="Faculty of Medicine">Faculty of Medicine (Kynsey Road)</option>
+                <option value="Faculty of Technology">Faculty of Technology (Pitipana)</option>
+                <option value="Faculty of Nursing">Faculty of Nursing (Pitipana)</option>
+                <option value="Faculty of Graduate Studies">Faculty of Graduate Studies (FGS)</option>
+                <option value="Faculty of Indigenous Medicine">Faculty of Indigenous Medicine</option>
+                <option value="Sri Palee Campus">Sri Palee Campus</option>
+                <option value="College House Administration">College House &amp; Central Administration</option>
+                <option value="University Main Library">University Main Library</option>
+                <option value="IBMBB">IBMBB (Biochemistry &amp; Molecular Biology)</option>
+                <option value="IHRA">IHRA (Human Resource Advancement)</option>
+                <option value="PGIM">PGIM (Postgraduate Institute of Medicine)</option>
+                <option value="Student Union / Societies">UOC Student Union &amp; Societies</option>
               </select>
             </div>
 
@@ -345,7 +376,7 @@
 
             <div class="form-group">
               <label for="editEventVenue">Venue <span class="required">*</span></label>
-              <input type="text" id="editEventVenue" name="editEventVenue" placeholder="e.g. UCSC Auditorium, Main Hall..." required>
+              <input type="text" id="editEventVenue" name="editEventVenue" list="uoc-venues-list" placeholder="e.g. New Arts Theatre (NAT), UCSC Auditorium..." required>
             </div>
 
             <div class="form-group">

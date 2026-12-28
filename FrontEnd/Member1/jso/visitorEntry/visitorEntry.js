@@ -69,7 +69,7 @@ function initGateSelector() {
 
 function getActiveGate() {
   const gateSelect = document.getElementById('gateSelect');
-  return gateSelect ? gateSelect.value : 'Gate 01 - Main Entrance';
+  return gateSelect ? gateSelect.value : 'Gate 01 - College House Main Gate (Thurstan Rd)';
 }
 
 /**

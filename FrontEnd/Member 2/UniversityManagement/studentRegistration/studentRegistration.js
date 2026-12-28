@@ -20,6 +20,11 @@ document.addEventListener("DOMContentLoaded", function () {
     // Load initial student count from DB
     loadStudentCount();
 
+    // Bind University of Colombo official Faculty -> Department & Programme suggestions
+    if (window.UOC_DATA && typeof window.UOC_DATA.bindFacultyDepartments === "function") {
+        window.UOC_DATA.bindFacultyDepartments("faculty", "department", "programme");
+    }
+
     /* =========================================
        1. REAL-TIME STUDENT COUNT
     ========================================= */
@@ -317,8 +322,8 @@ document.addEventListener("DOMContentLoaded", function () {
     if (downloadTemplateBtn) {
         downloadTemplateBtn.addEventListener("click", function () {
             const csvContent = "Student ID,First Name,Last Name,NIC,Email,Phone,Date of Birth,Gender,Faculty,Department,Degree Programme,Academic Year,Address,City,District,Emergency Contact Name,Relationship,Emergency Phone\n" +
-                "2023/CS/101,Kasun,Perera,200212345678,kasun.p@stu.cmb.ac.lk,0771234567,2002-05-14,Male,Computing,Computer Science,BSc in Computer Science,3rd Year,No. 12 Reid Avenue,Colombo 07,Colombo,Nimal Perera,Father,0712345678\n" +
-                "2023/IS/045,Dilani,Silva,200356789012,dilani.s@stu.cmb.ac.lk,0719876543,2003-08-22,Female,Computing,Information Systems,BSc in Information Systems,2nd Year,45 Galle Road,Moratuwa,Colombo,Sunil Silva,Father,0779876543\n";
+                "2023/CS/101,Kasun,Perera,200212345678,kasun.p@stu.cmb.ac.lk,0771234567,2002-05-14,Male,UCSC,Department of Computation and Intelligent Systems (CIS),BSc (Hons) in Computer Science,Year 3,No. 35 Reid Avenue,Colombo 07,Colombo,Nimal Perera,Father,0712345678\n" +
+                "2023/IS/045,Dilani,Silva,200356789012,dilani.s@stu.cmb.ac.lk,0719876543,2003-08-22,Female,UCSC,Department of Information Systems Engineering (ISE),BSc (Hons) in Information Systems,Year 2,94 Cumaratunga Munidasa Mawatha,Colombo 03,Colombo,Sunil Silva,Father,0779876543\n";
 
             const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
             const link = document.createElement("a");

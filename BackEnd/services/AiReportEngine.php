@@ -197,9 +197,14 @@ class AiReportEngine {
         if (strpos($s, 'ucsc') !== false) return 'UCSC';
         if (strpos($s, 'science') !== false) return 'Science';
         if (strpos($s, 'arts') !== false) return 'Arts';
-        if (strpos($s, 'law') !== false) return 'Law';
+        if (strpos($s, 'law') !== false || strpos($s, 'education') !== false) return 'Law';
         if (strpos($s, 'management') !== false) return 'Management';
-        if (strpos($s, 'medical') !== false) return 'Medical';
+        if (strpos($s, 'medical') !== false || strpos($s, 'medicine') !== false || strpos($s, 'kynsey') !== false) return 'Medical';
+        if (strpos($s, 'college house') !== false || strpos($s, 'administration') !== false) return 'College House';
+        if (strpos($s, 'library') !== false) return 'Library';
+        if (strpos($s, 'technology') !== false || strpos($s, 'nursing') !== false) return 'Technology';
+        if (strpos($s, 'grounds') !== false || strpos($s, 'gymnasium') !== false || strpos($s, 'king george') !== false) return 'Grounds';
+        if (strpos($s, 'hostel') !== false) return 'Hostel';
         $parts = preg_split('/[\s&\-]+/', trim($sector));
         return $parts[0] ?? $sector;
     }

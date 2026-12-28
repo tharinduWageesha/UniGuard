@@ -20,6 +20,11 @@ document.addEventListener("DOMContentLoaded", function () {
     // Load initial staff count from DB
     loadStaffCount();
 
+    // Bind University of Colombo official Faculty -> Department suggestions
+    if (window.UOC_DATA && typeof window.UOC_DATA.bindFacultyDepartments === "function") {
+        window.UOC_DATA.bindFacultyDepartments("faculty", "department");
+    }
+
     /* =========================================
        1. REAL-TIME STAFF COUNT
     ========================================= */
@@ -321,8 +326,8 @@ document.addEventListener("DOMContentLoaded", function () {
     if (downloadTemplateBtn) {
         downloadTemplateBtn.addEventListener("click", function () {
             const csvContent = "Staff ID,First Name,Last Name,NIC,Email,Phone,Date of Birth,Gender,Employee Type,Designation,Faculty,Department,Joining Date,Employment Status,Address,City,District,Emergency Contact Name,Relationship,Emergency Phone\n" +
-                "STF-UOC-105,Kamal,Perera,198012345678,kamal.p@admin.cmb.ac.lk,0771122334,1980-03-12,Male,Academic,Senior Lecturer,Science,Physics,2015-06-01,Permanent,10 Temple Road,Nugegoda,Colombo,Sita Perera,Spouse,0775566778\n" +
-                "STF-UOC-106,Anoma,Silva,198856789012,anoma.s@admin.cmb.ac.lk,0714455667,1988-11-20,Female,Non-Academic,Assistant Registrar,Computing,Dean's Office,2018-09-15,Permanent,25 Havelock Road,Colombo 05,Colombo,Bandula Silva,Spouse,0718899001\n";
+                "STF-UOC-105,Kamal,Perera,198012345678,kamal.p@sci.cmb.ac.lk,0771122334,1980-03-12,Male,Academic,Senior Lecturer,Faculty of Science,Department of Physics,2015-06-01,Permanent,10 Temple Road,Nugegoda,Colombo,Sita Perera,Spouse,0775566778\n" +
+                "STF-UOC-106,Anoma,Silva,198856789012,anoma.s@ucsc.cmb.ac.lk,0714455667,1988-11-20,Female,Non-Academic,Assistant Registrar,UCSC,Department of Information Systems Engineering (ISE),2018-09-15,Permanent,25 Havelock Road,Colombo 05,Colombo,Bandula Silva,Spouse,0718899001\n";
 
             const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
             const link = document.createElement("a");

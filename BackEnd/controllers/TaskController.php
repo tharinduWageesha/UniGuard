@@ -575,7 +575,7 @@ class TaskController
 
             $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
 
-            $gate_name = trim($input['gate_name'] ?? 'Gate 01 - Main Entrance');
+            $gate_name = trim($input['gate_name'] ?? 'Gate 01 - College House Main Gate (Thurstan Rd)');
             $verification_type = strtoupper(trim($input['verification_type'] ?? 'VEHICLE'));
             $identifier = trim($input['identifier'] ?? $input['code'] ?? '');
             $altIdentifier = trim($input['alt_identifier'] ?? $input['pass_code'] ?? $input['vehicle_number'] ?? '');

@@ -670,7 +670,7 @@ window.clearGateLogSearch = clearGateLogSearch;
  */
 async function recordGateMovement(code, infoName, category, movementType, altCode = "") {
   const logBody = document.getElementById("activityLogBody");
-  const selectedGate = document.getElementById("gateSelect") ? document.getElementById("gateSelect").value : "Gate 01 - Main Entrance";
+  const selectedGate = document.getElementById("gateSelect") ? document.getElementById("gateSelect").value : "Gate 01 - College House Main Gate (Thurstan Rd)";
   const shortGateName = selectedGate.split("-")[0].trim();
   const statusBadge = document.getElementById("scanStatusBadge");
   const detailsContainer = document.getElementById("scanDetailsContainer");

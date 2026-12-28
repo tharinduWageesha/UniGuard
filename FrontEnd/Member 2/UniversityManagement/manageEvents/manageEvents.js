@@ -367,18 +367,18 @@ function formatDateDisplay(dateStr, timeStr) {
 }
 
 function formatOrganizer(val) {
-  if (!val) return 'University Admin';
+  if (!val) return 'University of Colombo';
   const map = {
-    'ucsc': 'UCSC',
-    'fos-chemistry': 'FOS Chemistry',
-    'fos-physical': 'FOS Physical',
-    'stat-department': 'Stat Department',
-    'arts-block': 'Arts Block',
-    'management-faculty': 'Management Faculty',
-    'foe': 'FOE',
-    'help-zone': 'Help Zone',
+    'ucsc': 'UCSC (School of Computing)',
+    'fos-chemistry': 'Faculty of Science — Chemistry',
+    'fos-physical': 'Faculty of Science — Physics',
+    'stat-department': 'Faculty of Science — Statistics',
+    'arts-block': 'Faculty of Arts',
+    'management-faculty': 'Faculty of Management & Finance',
+    'foe': 'Faculty of Education',
+    'help-zone': 'Student Welfare & Support',
     'faculty-of-technology': 'Faculty of Technology',
-    'law-faculty': 'Law Faculty'
+    'law-faculty': 'Faculty of Law'
   };
   return map[val] || val;
 }
