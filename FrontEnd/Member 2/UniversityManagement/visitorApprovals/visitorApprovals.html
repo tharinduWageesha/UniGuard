@@ -164,39 +164,132 @@
         </div>
 
         <div class="panel">
-          <div class="table-toolbar">
-            <div class="table-search">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input type="text" id="approvalsSearch" placeholder="Search by name, request ID, or location">
+          <div class="va-panel-tabs">
+            <div class="va-tab-group" role="tablist">
+              <button type="button" class="va-tab-btn active" id="tabRequestsBtn" data-va-tab="requests">
+                Visit Requests <span class="va-tab-count" id="tabRequestsCount">0</span>
+              </button>
+              <button type="button" class="va-tab-btn" id="tabVisitorsBtn" data-va-tab="visitors">
+                Registered Visitors <span class="va-tab-count" id="tabVisitorsCount">0</span>
+              </button>
             </div>
-            <div class="table-filters">
-              <select id="approvalsStatusFilter" data-filter-key="status">
-                <option value="all">All Statuses</option>
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-              </select>
+            <button type="button" class="va-register-btn" id="openRegisterVisitorBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+              Register Visitor
+            </button>
+          </div>
+
+          <div id="requestsTabSection">
+            <div class="table-toolbar">
+              <div class="table-search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="text" id="approvalsSearch" placeholder="Search by name, request ID, NIC, or location">
+              </div>
+              <div class="table-filters">
+                <select id="approvalsStatusFilter" data-filter-key="status">
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Request ID</th><th>Visitor</th><th>Date</th><th>Location</th><th>Purpose</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody id="approvalsTableBody">
+                  <tr><td colspan="7" style="text-align:center; padding: 24px; color: var(--color-text-muted);">Loading visitor requests...</td></tr>
+                </tbody>
+              </table>
+              <div class="empty-state" id="approvalsEmptyState" style="display:none;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="46" height="46"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6M9 8h1"/></svg>
+                <p>No visitor requests match your search.</p>
+              </div>
+            </div>
+            <div class="pagination">
+              <span class="pagination-info" id="approvalsPaginationInfo">Showing 0 requests</span>
             </div>
           </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr><th>Request ID</th><th>Visitor</th><th>Date</th><th>Location</th><th>Purpose</th><th>Status</th><th>Action</th></tr>
-              </thead>
-              <tbody id="approvalsTableBody">
-                <tr><td colspan="7" style="text-align:center; padding: 24px; color: var(--color-text-muted);">Loading visitor requests...</td></tr>
-              </tbody>
-            </table>
-            <div class="empty-state" id="approvalsEmptyState" style="display:none;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="46" height="46"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6M9 8h1"/></svg>
-              <p>No visitor requests match your search.</p>
+
+          <div id="visitorsTabSection" style="display:none;">
+            <div class="table-toolbar">
+              <div class="table-search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="text" id="registeredVisitorsSearch" placeholder="Search registered visitors by name, NIC, email, or organization">
+              </div>
             </div>
-          </div>
-          <div class="pagination">
-            <span class="pagination-info" id="approvalsPaginationInfo">Showing 0 requests</span>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Visitor Name</th><th>NIC (Default Password)</th><th>Email (Username)</th><th>Phone</th><th>Organization</th><th>Status</th></tr>
+                </thead>
+                <tbody id="registeredVisitorsTableBody">
+                  <tr><td colspan="6" style="text-align:center; padding: 24px; color: var(--color-text-muted);">Loading registered visitors...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <span class="pagination-info" id="registeredVisitorsInfo">Showing 0 visitors</span>
+            </div>
           </div>
         </div>
       </main>
+
+  <!-- REGISTER VISITOR ACCOUNT MODAL -->
+  <div class="va-modal-overlay" id="registerVisitorModal">
+    <div class="va-modal-box">
+      <div class="va-modal-header">
+        <h3>Register New Visitor Account</h3>
+        <button type="button" class="va-modal-close" id="closeRegisterVisitorBtn">&times;</button>
+      </div>
+      <form id="registerVisitorForm">
+        <div class="va-modal-body">
+          <div class="va-form-grid">
+            <div class="va-field">
+              <label for="rvFirstName">First Name <span>*</span></label>
+              <input type="text" id="rvFirstName" required placeholder="e.g., Kamal">
+            </div>
+            <div class="va-field">
+              <label for="rvLastName">Last Name <span>*</span></label>
+              <input type="text" id="rvLastName" required placeholder="e.g., Perera">
+            </div>
+            <div class="va-field">
+              <label for="rvNic">NIC Number <span>*</span></label>
+              <input type="text" id="rvNic" required placeholder="e.g., 200012345678 or 991234567V">
+            </div>
+            <div class="va-field">
+              <label for="rvPhone">Contact Phone <span>*</span></label>
+              <input type="tel" id="rvPhone" required placeholder="e.g., 0771234567">
+            </div>
+            <div class="va-field full">
+              <label for="rvEmail">Email Address (Login Username) <span>*</span></label>
+              <input type="email" id="rvEmail" required placeholder="visitor@example.com">
+            </div>
+            <div class="va-field">
+              <label for="rvOrganization">Organization / Affiliation</label>
+              <input type="text" id="rvOrganization" placeholder="e.g., Ministry of Education, Guest Lecturer">
+            </div>
+            <div class="va-field">
+              <label for="rvVehicle">Vehicle Number (Optional)</label>
+              <input type="text" id="rvVehicle" placeholder="e.g., WP CAB-1234">
+            </div>
+          </div>
+
+          <div class="va-cred-notice">
+            <strong>Visitor Portal Login Credentials:</strong> After registration, the visitor can immediately log in at the Visitor Portal using their <strong>Email Address</strong> as the username and their <strong>NIC Number</strong> as the default password.
+          </div>
+
+          <div class="va-form-error" id="rvFormError"></div>
+        </div>
+        <div class="va-modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancelRegisterVisitorBtn" style="padding:7px 16px;">Cancel</button>
+          <button type="submit" class="va-register-btn" id="submitRegisterVisitorBtn">Create Visitor Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- VISITOR DETAILS MODAL -->
   <div class="modal" id="visitorDetailsModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; align-items:center; justify-content:center; padding:20px;">
@@ -222,7 +315,7 @@
   </div>
   <script src="../../../auth.js"></script>
   <script src="../../shared/base.js"></script>
-  <script src="visitorApprovals.js"></script>
+  <script src="visitorApprovals.js?v=1.1"></script>
 <script>
 
 function updateGreeting() {

@@ -119,6 +119,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const data = await res.json();
       if (res.ok && data.status === "success" && Array.isArray(data.data)) {
         allRequests = data.data;
+        const reqCountBadge = document.getElementById("tabRequestsCount");
+        if (reqCountBadge) reqCountBadge.textContent = allRequests.length;
         applyFilters();
       } else {
         if (tableBody) tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">Failed to load visitor requests.</td></tr>`;
@@ -247,4 +249,227 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Initial load
   loadVisitorRequests();
+
+  /* =========================================================
+     REGISTER VISITOR ACCOUNT & REGISTERED VISITORS DIRECTORY
+     (University Management creates Visitor account with
+      Email = Username and NIC = Default Password)
+     ========================================================= */
+  const tabRequestsBtn = document.getElementById("tabRequestsBtn");
+  const tabVisitorsBtn = document.getElementById("tabVisitorsBtn");
+  const tabRequestsCount = document.getElementById("tabRequestsCount");
+  const tabVisitorsCount = document.getElementById("tabVisitorsCount");
+  const requestsTabSection = document.getElementById("requestsTabSection");
+  const visitorsTabSection = document.getElementById("visitorsTabSection");
+  const registeredVisitorsBody = document.getElementById("registeredVisitorsTableBody");
+  const registeredVisitorsSearch = document.getElementById("registeredVisitorsSearch");
+  const registeredVisitorsInfo = document.getElementById("registeredVisitorsInfo");
+
+  const regModal = document.getElementById("registerVisitorModal");
+  const openRegBtn = document.getElementById("openRegisterVisitorBtn");
+  const closeRegBtn = document.getElementById("closeRegisterVisitorBtn");
+  const cancelRegBtn = document.getElementById("cancelRegisterVisitorBtn");
+  const regForm = document.getElementById("registerVisitorForm");
+  const regError = document.getElementById("rvFormError");
+  const regSubmitBtn = document.getElementById("submitRegisterVisitorBtn");
+
+  let registeredVisitors = [];
+
+  function updateTabCounts() {
+    if (tabRequestsCount) tabRequestsCount.textContent = allRequests.length;
+    if (tabVisitorsCount) tabVisitorsCount.textContent = registeredVisitors.length;
+  }
+
+  function switchTab(tab) {
+    const showVisitors = tab === "visitors";
+    tabRequestsBtn?.classList.toggle("active", !showVisitors);
+    tabVisitorsBtn?.classList.toggle("active", showVisitors);
+    if (requestsTabSection) requestsTabSection.style.display = showVisitors ? "none" : "block";
+    if (visitorsTabSection) visitorsTabSection.style.display = showVisitors ? "block" : "none";
+  }
+
+  tabRequestsBtn?.addEventListener("click", () => switchTab("requests"));
+  tabVisitorsBtn?.addEventListener("click", () => switchTab("visitors"));
+
+  function renderRegisteredVisitors(list) {
+    if (!registeredVisitorsBody) return;
+    registeredVisitorsBody.innerHTML = "";
+
+    if (!list || list.length === 0) {
+      registeredVisitorsBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--color-text-muted);">No registered visitor accounts found.</td></tr>`;
+      if (registeredVisitorsInfo) registeredVisitorsInfo.textContent = "Showing 0 visitors";
+      return;
+    }
+
+    list.forEach((v) => {
+      const tr = document.createElement("tr");
+      const fullName = `${v.fname || ""} ${v.lname || ""}`.trim() || v.username || "Visitor";
+      const nic = v.nic || v.nic_passport || (v.meta_data ? v.meta_data.nic : "") || "N/A";
+      const phone = v.contact_phone || v.phone || (v.meta_data ? v.meta_data.phone : "") || "—";
+      const org = v.organization || "—";
+      const isActive = String(v.status || "Active").toLowerCase() === "active";
+      const statusBadge = isActive
+        ? `<span class="badge badge-success" style="background:#dcfce7; color:#15803d; font-weight:700;">Active</span>`
+        : `<span class="badge badge-danger" style="background:#fee2e2; color:#b91c1c; font-weight:700;">${escapeHtml(v.status || "Inactive")}</span>`;
+
+      tr.innerHTML = `
+        <td class="cell-primary"><strong>${escapeHtml(fullName)}</strong></td>
+        <td><code style="background:#f1f5f9; padding:2px 7px; border-radius:4px; font-weight:700; color:#1e293b;">${escapeHtml(nic)}</code></td>
+        <td>${escapeHtml(v.email || v.username || "—")}</td>
+        <td>${escapeHtml(phone)}</td>
+        <td>${escapeHtml(org)}</td>
+        <td>${statusBadge}</td>
+      `;
+      registeredVisitorsBody.appendChild(tr);
+    });
+
+    if (registeredVisitorsInfo) {
+      registeredVisitorsInfo.textContent = `Showing 1–${list.length} of ${list.length} registered visitor(s)`;
+    }
+  }
+
+  function filterRegisteredVisitors() {
+    const q = (registeredVisitorsSearch?.value || "").toLowerCase().trim();
+    const filtered = registeredVisitors.filter((v) => {
+      if (!q) return true;
+      const fullName = `${v.fname || ""} ${v.lname || ""}`.toLowerCase();
+      const nic = (v.nic || v.nic_passport || "").toLowerCase();
+      const email = (v.email || v.username || "").toLowerCase();
+      const org = (v.organization || "").toLowerCase();
+      return fullName.includes(q) || nic.includes(q) || email.includes(q) || org.includes(q);
+    });
+    renderRegisteredVisitors(filtered);
+  }
+
+  async function loadRegisteredVisitors() {
+    try {
+      const res = await fetch("/Uniguard/BackEnd/index.php?action=get_users");
+      const json = await res.json();
+      if (res.ok && json.status === "success" && Array.isArray(json.data)) {
+        registeredVisitors = json.data
+          .filter((u) => String(u.role || "").toLowerCase().trim() === "visitor")
+          .sort((a, b) => Number(b.id) - Number(a.id));
+        updateTabCounts();
+        filterRegisteredVisitors();
+      }
+    } catch (err) {
+      console.error("Failed to load registered visitors:", err);
+    }
+  }
+
+  function openRegisterVisitorModal() {
+    if (regForm) regForm.reset();
+    if (regError) {
+      regError.style.display = "none";
+      regError.textContent = "";
+    }
+    if (regModal) regModal.style.display = "flex";
+    document.getElementById("rvFirstName")?.focus();
+  }
+
+  function closeRegisterVisitorModal() {
+    if (regModal) regModal.style.display = "none";
+  }
+
+  openRegBtn?.addEventListener("click", openRegisterVisitorModal);
+  closeRegBtn?.addEventListener("click", closeRegisterVisitorModal);
+  cancelRegBtn?.addEventListener("click", closeRegisterVisitorModal);
+  regModal?.addEventListener("click", (e) => {
+    if (e.target === regModal) closeRegisterVisitorModal();
+  });
+  registeredVisitorsSearch?.addEventListener("input", filterRegisteredVisitors);
+
+  regForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (regError) {
+      regError.style.display = "none";
+      regError.textContent = "";
+    }
+
+    const fname = (document.getElementById("rvFirstName")?.value || "").trim();
+    const lname = (document.getElementById("rvLastName")?.value || "").trim();
+    const nic = (document.getElementById("rvNic")?.value || "").trim().replace(/[\s-]+/g, "").toUpperCase();
+    const phone = (document.getElementById("rvPhone")?.value || "").trim();
+    const email = (document.getElementById("rvEmail")?.value || "").trim().toLowerCase();
+    const organization = (document.getElementById("rvOrganization")?.value || "").trim();
+    const vehicleNumber = (document.getElementById("rvVehicle")?.value || "").trim();
+
+    const showErr = (msg) => {
+      if (regError) {
+        regError.textContent = msg;
+        regError.style.display = "block";
+      } else {
+        alert(msg);
+      }
+    };
+
+    if (!fname || !lname || !nic || !phone || !email) {
+      showErr("Please fill in all required fields (First Name, Last Name, NIC, Contact Phone, and Email).");
+      return;
+    }
+
+    if (!/^(?:\d{9}[VX]|\d{12})$/.test(nic)) {
+      showErr("Invalid NIC format. Enter 9 digits followed by V/X (e.g., 991234567V) or 12 digits (e.g., 200012345678).");
+      return;
+    }
+
+    const cleanPhone = phone.replace(/[\s\-()]/g, "");
+    if (!/^(?:\+94|94|0)?[0-9]{9,10}$/.test(cleanPhone)) {
+      showErr("Please enter a valid Sri Lankan contact phone number (e.g., 0771234567).");
+      return;
+    }
+
+    if (regSubmitBtn) {
+      regSubmitBtn.disabled = true;
+      regSubmitBtn.textContent = "Registering...";
+    }
+
+    try {
+      const res = await fetch("/Uniguard/BackEnd/index.php?action=add_user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fname,
+          lname,
+          nic,
+          email,
+          username: email,
+          role: "Visitor",
+          status: "Active",
+          meta_data: {
+            nic,
+            nic_passport: nic,
+            contact_phone: phone,
+            organization,
+            vehicle_number: vehicleNumber
+          }
+        })
+      });
+
+      const data = await res.json();
+      if (res.ok && data.status === "success") {
+        closeRegisterVisitorModal();
+        await loadRegisteredVisitors();
+        switchTab("visitors");
+        alert(
+          `Visitor account registered successfully!\n\n` +
+          `Visitor Portal Login Credentials:\n` +
+          `• Username (Email): ${email}\n` +
+          `• Default Password (NIC): ${nic}`
+        );
+      } else {
+        showErr(data.message || "Failed to register visitor account.");
+      }
+    } catch (err) {
+      console.error("Register visitor error:", err);
+      showErr("Server connection error. Please try again.");
+    } finally {
+      if (regSubmitBtn) {
+        regSubmitBtn.disabled = false;
+        regSubmitBtn.textContent = "Create Visitor Account";
+      }
+    }
+  });
+
+  loadRegisteredVisitors();
 });
