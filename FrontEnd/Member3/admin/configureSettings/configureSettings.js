@@ -15,13 +15,26 @@ const DEFAULT_SETTINGS = {
   lockoutAttempts: "5",
   emailIncidents: true,
   smsLogins: false,
-  dailySummary: true
+  dailySummary: true,
+  emailEnabled: true,
+  smtpHost: "smtp.gmail.com",
+  smtpPort: "587",
+  smtpUser: "",
+  smtpPass: "",
+  smtpFromEmail: "noreply@uniguard.lk",
+  smtpFromName: "UniGuard Security - University of Colombo",
+  smsEnabled: true,
+  smsProvider: "sandbox",
+  smsUserId: "",
+  smsApiKey: "",
+  smsSenderId: "UniGuard"
 };
 
 document.addEventListener("DOMContentLoaded", async () => {
   startLiveClock();
   loadUserProfile();
   await fetchSettingsFromDB();
+  await loadCommLogs();
 });
 
 function loadUserProfile() {
@@ -90,9 +103,26 @@ function loadSettingsIntoForm(settings) {
   document.getElementById("setting-email-incidents").checked = Boolean(settings.emailIncidents);
   document.getElementById("setting-sms-logins").checked = Boolean(settings.smsLogins);
   document.getElementById("setting-daily-summary").checked = Boolean(settings.dailySummary);
+
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ""; };
+  const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+  setChk("setting-email-enabled", settings.emailEnabled !== false);
+  setVal("setting-smtp-host", settings.smtpHost || "smtp.gmail.com");
+  setVal("setting-smtp-port", settings.smtpPort || "587");
+  setVal("setting-smtp-user", settings.smtpUser || "");
+  setVal("setting-smtp-pass", settings.smtpPass || "");
+  setVal("setting-smtp-from-name", settings.smtpFromName || "UniGuard Security - University of Colombo");
+  setVal("setting-smtp-from-email", settings.smtpFromEmail || "noreply@uniguard.lk");
+  setChk("setting-sms-enabled", settings.smsEnabled !== false);
+  setVal("setting-sms-provider", settings.smsProvider || "sandbox");
+  setVal("setting-sms-userid", settings.smsUserId || "");
+  setVal("setting-sms-apikey", settings.smsApiKey || "");
+  setVal("setting-sms-senderid", settings.smsSenderId || "UniGuard");
 }
 
 function readSettingsFromForm() {
+  const getVal = (id, fallback = "") => { const el = document.getElementById(id); return el ? el.value.trim() : fallback; };
+  const getChk = (id, fallback = false) => { const el = document.getElementById(id); return el ? el.checked : fallback; };
   return {
     systemName: document.getElementById("setting-system-name").value.trim(),
     supportEmail: document.getElementById("setting-support-email").value.trim(),
@@ -104,7 +134,19 @@ function readSettingsFromForm() {
     lockoutAttempts: document.getElementById("setting-lockout-attempts").value,
     emailIncidents: document.getElementById("setting-email-incidents").checked,
     smsLogins: document.getElementById("setting-sms-logins").checked,
-    dailySummary: document.getElementById("setting-daily-summary").checked
+    dailySummary: document.getElementById("setting-daily-summary").checked,
+    emailEnabled: getChk("setting-email-enabled", true),
+    smtpHost: getVal("setting-smtp-host", "smtp.gmail.com"),
+    smtpPort: getVal("setting-smtp-port", "587"),
+    smtpUser: getVal("setting-smtp-user", ""),
+    smtpPass: getVal("setting-smtp-pass", ""),
+    smtpFromName: getVal("setting-smtp-from-name", "UniGuard Security - University of Colombo"),
+    smtpFromEmail: getVal("setting-smtp-from-email", "noreply@uniguard.lk"),
+    smsEnabled: getChk("setting-sms-enabled", true),
+    smsProvider: getVal("setting-sms-provider", "sandbox"),
+    smsUserId: getVal("setting-sms-userid", ""),
+    smsApiKey: getVal("setting-sms-apikey", ""),
+    smsSenderId: getVal("setting-sms-senderid", "UniGuard")
   };
 }
 
@@ -179,3 +221,81 @@ function updateGreeting() {
 }
 
 (function() { if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", updateGreeting); } else { updateGreeting(); } })();
+
+async function sendTestComm(channel) {
+  const inputId = channel === "sms" ? "test-sms-target" : "test-email-target";
+  const target = (document.getElementById(inputId)?.value || "").trim();
+  if (!target) {
+    showToast(channel === "sms" ? "Enter a phone number to test SMS." : "Enter an email address to test Email.", true);
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}?action=send_test_communication`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ channel, target })
+    });
+    const json = await res.json();
+    if (res.ok && json.status === "success") {
+      showToast(json.message || "Test dispatched.");
+      await loadCommLogs();
+    } else {
+      showToast(json.message || "Test delivery failed.", true);
+      await loadCommLogs();
+    }
+  } catch (err) {
+    showToast("Network error sending test.", true);
+  }
+}
+
+async function loadCommLogs() {
+  const tbody = document.getElementById("commLogsBody");
+  if (!tbody) return;
+  const ch = document.getElementById("commLogFilter")?.value || "";
+
+  try {
+    const url = `${API_BASE}?action=get_communication_logs&limit=25${ch ? `&channel=${encodeURIComponent(ch)}` : ""}`;
+    const res = await fetch(url);
+    const json = await res.json();
+    const rows = (json.status === "success" && Array.isArray(json.data)) ? json.data : [];
+
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="padding:18px;text-align:center;color:#64748b;">No emails or SMS messages logged yet.</td></tr>`;
+      return;
+    }
+
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+    const eventLabels = {
+      otp: "OTP Verification",
+      visitor_pass: "Visitor Pass",
+      critical_incident: "Critical Incident",
+      night_vehicle_pass: "Night Vehicle Pass",
+      welcome_account: "Officer Welcome",
+      test: "Admin Test"
+    };
+
+    tbody.innerHTML = rows.map((r) => {
+      const isSms = r.channel === "sms";
+      const chBadge = isSms
+        ? `<span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:4px;font-weight:700;font-size:0.72rem;">SMS</span>`
+        : `<span style="background:#eff6ff;color:#1e40af;padding:2px 8px;border-radius:4px;font-weight:700;font-size:0.72rem;">EMAIL</span>`;
+      const stStyle = r.status === "sent"
+        ? "background:#dcfce7;color:#166534;"
+        : (r.status === "failed" ? "background:#fee2e2;color:#b91c1c;" : "background:#f1f5f9;color:#475569;");
+      const preview = r.subject ? `${r.subject}` : (r.body || "").slice(0, 75);
+      return `
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:10px 14px;">${chBadge}</td>
+          <td style="padding:10px 14px;font-weight:600;color:#0f172a;">${esc(eventLabels[r.event_type] || r.event_type)}</td>
+          <td style="padding:10px 14px;">${esc(r.recipient)}</td>
+          <td style="padding:10px 14px;color:#475569;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.body || "")}">${esc(preview)}</td>
+          <td style="padding:10px 14px;"><span style="${stStyle}padding:2px 8px;border-radius:4px;font-weight:600;font-size:0.72rem;">${esc(r.status)} (${esc(r.provider)})</span></td>
+          <td style="padding:10px 14px;color:#64748b;white-space:nowrap;">${esc(r.created_at)}</td>
+        </tr>
+      `;
+    }).join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="6" style="padding:18px;text-align:center;color:#b91c1c;">Failed to load delivery logs.</td></tr>`;
+  }
+}
