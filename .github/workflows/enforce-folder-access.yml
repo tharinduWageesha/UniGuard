@@ -15,7 +15,7 @@ jobs:
 
       - name: Verify changed files match member folder permissions
         env:
-          PR_AUTHOR: ${{ github.actor }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -42,6 +42,8 @@ jobs:
           echo "Allowed paths for $PR_AUTHOR: BackEnd/ and $ALLOWED_FE"
           VIOLATIONS=0
 
+          # Three-dot diff compares from merge-base(BASE_SHA, HEAD_SHA) to HEAD_SHA,
+          # matching GitHub's PR "Files changed" tab and ignoring newer commits on main.
           while IFS= read -r file; do
             [ -z "$file" ] && continue
             if [[ "$file" == BackEnd/* ]] || [[ "$file" == "$ALLOWED_FE"* ]] || [[ "$file" == "FrontEnd/auth.js" ]] || [[ "$file" == "FrontEnd/forgotPassword.js" ]]; then
@@ -50,7 +52,7 @@ jobs:
               echo "::error::Unauthorized path modified by $PR_AUTHOR: $file (allowed: BackEnd/ and $ALLOWED_FE)"
               VIOLATIONS=$((VIOLATIONS + 1))
             fi
-          done < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          done < <(git diff --name-only "${BASE_SHA}...${HEAD_SHA}")
 
           if [ "$VIOLATIONS" -gt 0 ]; then
             echo "Found $VIOLATIONS unauthorized file modification(s)."
