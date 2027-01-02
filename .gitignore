@@ -4,3 +4,4 @@ cookie.txt
 Thumbs.db
 *.log
 BackEnd/backups/*.sql
+BackEnd/config/db.local.php

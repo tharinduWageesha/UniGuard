@@ -1,0 +1,22 @@
+<?php
+/**
+ * Server-specific database configuration for Alwaysdata (or any remote host).
+ *
+ * Usage on Alwaysdata:
+ *   1. Copy this file to BackEnd/config/db.local.php (gitignored — never committed).
+ *   2. Fill in your Alwaysdata MySQL details from:
+ *      Alwaysdata Admin -> Databases -> MySQL
+ *
+ * Example Alwaysdata values:
+ *   host:     mysql-youraccount.alwaysdata.net
+ *   db_name:  youraccount_uniguard
+ *   username: youraccount
+ *   password: YOUR_MYSQL_PASSWORD
+ */
+return [
+    'host'     => 'mysql-YOUR_ACCOUNT.alwaysdata.net',
+    'port'     => '3306',
+    'db_name'  => 'YOUR_ACCOUNT_uniguard',
+    'username' => 'YOUR_ACCOUNT',
+    'password' => 'YOUR_MYSQL_PASSWORD',
+];
